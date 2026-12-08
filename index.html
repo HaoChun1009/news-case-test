@@ -1,0 +1,4432 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f5b4d">
+  <meta name="robots" content="noindex, nofollow">
+  <title>危機事件知識庫｜展示 DEMO</title>
+  <style>:root {
+  color-scheme: light;
+  --navy-950: #071a2b;
+  --navy-900: #102a43;
+  --navy-800: #183b56;
+  --navy-700: #28536f;
+  --navy-100: #d9e6ef;
+  --ink: #152536;
+  --muted: #5e6f7f;
+  --canvas: #f4f2ed;
+  --surface: #ffffff;
+  --line: #d7d9d6;
+  --soft-line: #e8e7e2;
+  --amber-700: #94560b;
+  --amber-600: #b76b0f;
+  --amber-100: #f8e7c9;
+  --red-700: #a33b36;
+  --red-100: #f7dedb;
+  --green-700: #256348;
+  --green-100: #dceee5;
+  --focus: #f3a83b;
+  --shadow: 0 12px 32px rgb(7 26 43 / 10%);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --nav-height: 76px;
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+
+.ai-chat-widget {
+  position: fixed;
+  z-index: 80;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  touch-action: none;
+}
+
+.ai-chat-toggle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  background: linear-gradient(145deg, #1f6656, #123d35);
+  color: #fff;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 12px 30px rgb(7 26 43 / 28%);
+  cursor: grab;
+  user-select: none;
+}
+
+.ai-chat-toggle:hover { transform: translateY(-2px); }
+.ai-chat-widget.is-dragging .ai-chat-toggle,
+.ai-chat-widget.is-dragging .ai-chat-window-header { cursor: grabbing; }
+.ai-chat-widget.is-dragging .ai-chat-toggle { transform: none; }
+
+.ai-chat-toggle-icon {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.ai-chat-toggle-label {
+  position: absolute;
+  right: 76px;
+  width: max-content;
+  padding: 6px 10px;
+  background: var(--navy-950);
+  color: #fff;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(6px);
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.ai-chat-toggle:hover .ai-chat-toggle-label,
+.ai-chat-toggle:focus-visible .ai-chat-toggle-label {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.ai-chat-window {
+  display: flex;
+  flex-direction: column;
+  width: min(390px, calc(100vw - 16px));
+  height: min(620px, calc(100dvh - 16px));
+  overflow: hidden;
+  background: #f7f9f8;
+  border: 1px solid #b9cbc5;
+  border-radius: 20px;
+  box-shadow: 0 22px 55px rgb(7 26 43 / 28%);
+  touch-action: auto;
+}
+
+.ai-chat-window-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 72px;
+  padding: 12px 14px 12px 18px;
+  background: var(--navy-950);
+  color: #fff;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.ai-chat-window-header p {
+  margin: 0;
+  color: #a8c9bf;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.ai-chat-window-header h2 {
+  margin: 2px 0 0;
+  color: #fff;
+  font-size: 19px;
+  letter-spacing: 0;
+}
+
+.ai-chat-window-actions { display: flex; align-items: center; gap: 4px; }
+.ai-chat-window-actions button {
+  min-height: 40px;
+  padding: 6px 9px;
+  background: transparent;
+  color: #dce8e4;
+  border: 0;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.ai-chat-window-actions button:hover { background: rgb(255 255 255 / 12%); }
+#ai-chat-close { width: 40px; padding: 0; font-size: 25px; line-height: 1; }
+
+.ai-chat-service-row {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: #eef4f1;
+  border-bottom: 1px solid #d7e2de;
+}
+
+.ai-status {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #eee9df;
+  color: #665e50;
+  font-size: 12px;
+  font-weight: 800;
+}
+.ai-status.is-ready { background: #d7ece4; color: #195c49; }
+.ai-drag-hint { color: #6a7b75; font-size: 11px; }
+
+.ai-chat-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 14px 20px;
+  overscroll-behavior: contain;
+}
+
+.ai-message {
+  width: fit-content;
+  max-width: 92%;
+  margin: 0 0 14px;
+  padding: 11px 13px;
+  background: #fff;
+  border: 1px solid #dbe3e0;
+  border-radius: 6px 16px 16px;
+  box-shadow: 0 4px 12px rgb(7 26 43 / 6%);
+}
+
+.ai-message.is-user {
+  margin-left: auto;
+  background: #1f6656;
+  color: #fff;
+  border-color: #1f6656;
+  border-radius: 16px 6px 16px 16px;
+}
+.ai-message.is-error { border-color: #d9a09c; background: #fff5f4; }
+.ai-message-role { display: block; margin-bottom: 4px; color: #52635e; font-size: 11px; font-weight: 900; }
+.ai-message.is-user .ai-message-role { color: #cfe5de; }
+.ai-message p { margin: 0; white-space: pre-wrap; line-height: 1.65; }
+.ai-message strong { display: block; margin-top: 10px; color: #35584f; font-size: 12px; }
+.ai-message-sources { margin: 4px 0 0; padding-left: 18px; color: #52635e; font-size: 12px; }
+.ai-message-sources a {
+  color: #1b5f50;
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.ai-message-sources a:hover { color: #0f3e34; }
+
+.ai-chat-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  flex: 0 0 auto;
+  gap: 8px;
+  padding: 12px;
+  background: #fff;
+  border-top: 1px solid #d7e2de;
+}
+
+.ai-chat-form textarea {
+  width: 100%;
+  min-height: 48px;
+  max-height: 120px;
+  padding: 10px 11px;
+  resize: none;
+  border: 1px solid #9faeaa;
+  border-radius: 12px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.ai-chat-form button {
+  align-self: stretch;
+  min-width: 66px;
+  padding: 8px 12px;
+  background: #1f6656;
+  color: #fff;
+  border: 0;
+  border-radius: 12px;
+  font-weight: 900;
+}
+.ai-chat-form button:disabled { cursor: wait; opacity: 0.55; }
+
+@media (max-width: 620px) {
+  .ai-chat-toggle { width: 64px; height: 64px; }
+  .ai-chat-toggle-label { display: none; }
+  .ai-chat-window { width: calc(100vw - 16px); height: min(72dvh, 620px); border-radius: 16px; }
+  .ai-chat-window-header { min-height: 66px; padding-left: 15px; }
+  .ai-drag-hint { display: none; }
+  .ai-chat-messages { padding: 13px 11px 16px; }
+  .ai-message { max-width: 95%; }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--canvas);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 0;
+  min-height: 100vh;
+  padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom));
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.65;
+  text-rendering: optimizeLegibility;
+}
+
+body.standalone-page {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+select {
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 100;
+  top: 8px;
+  left: 8px;
+  padding: 10px 14px;
+  transform: translateY(-150%);
+  background: var(--surface);
+  color: var(--navy-900);
+  border: 2px solid var(--focus);
+  border-radius: var(--radius-sm);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.app-header {
+  background: var(--navy-950);
+  color: #fff;
+  border-bottom: 4px solid var(--amber-600);
+}
+
+.header-inner {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(100%, 1040px);
+  margin: 0 auto;
+  padding: 22px 18px 18px;
+}
+
+.eyebrow {
+  margin: 0 0 2px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+h1,
+h2,
+h3,
+p {
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(25px, 7vw, 34px);
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+}
+
+h2 {
+  margin: 0;
+  font-size: clamp(28px, 8vw, 40px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+h3 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.45;
+}
+
+.header-count {
+  display: grid;
+  min-width: 72px;
+  text-align: right;
+}
+
+.header-count strong {
+  color: #ffd58d;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.header-count span {
+  margin-top: 4px;
+  color: #c8d4de;
+  font-size: 12px;
+}
+
+.main-content {
+  width: min(100%, 1040px);
+  margin: 0 auto;
+  padding: 24px 16px 40px;
+}
+
+.section-intro {
+  margin-bottom: 18px;
+}
+
+.section-intro .eyebrow {
+  color: var(--amber-700);
+}
+
+.search-panel {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  margin: 0 -16px 18px;
+  padding: 14px 16px 16px;
+  background: color-mix(in srgb, var(--canvas) 94%, transparent);
+  border-bottom: 1px solid var(--soft-line);
+  backdrop-filter: blur(12px);
+}
+
+.search-panel > label,
+.field-group label {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--navy-900);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.search-control {
+  display: flex;
+  align-items: center;
+  min-height: 50px;
+  padding: 0 12px;
+  background: var(--surface);
+  border: 1px solid #b7c0c7;
+  border-radius: var(--radius-sm);
+}
+
+.search-control:focus-within {
+  border-color: var(--navy-700);
+  box-shadow: 0 0 0 3px rgb(243 168 59 / 28%);
+}
+
+.search-control svg {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.search-control input {
+  min-width: 0;
+  flex: 1;
+  min-height: 48px;
+  padding: 8px 10px;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  outline: 0;
+}
+
+.clear-button,
+.text-button {
+  min-height: 44px;
+  padding: 6px 4px;
+  background: transparent;
+  color: var(--navy-700);
+  border: 0;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.filter-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 10px;
+  background: var(--navy-100);
+  color: var(--navy-900);
+  border: 1px solid #a9bdcb;
+  border-radius: var(--radius-sm);
+  font-weight: 800;
+}
+
+.filter-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  background: var(--navy-900);
+  color: #fff;
+  border-radius: 50%;
+  font-size: 12px;
+}
+
+.results-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin-bottom: 8px;
+}
+
+.results-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.knowledge-list {
+  display: grid;
+  gap: 12px;
+}
+
+.knowledge-card {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: 0 2px 8px rgb(7 26 43 / 5%);
+}
+
+.knowledge-card::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 5px;
+  background: var(--amber-600);
+  content: "";
+}
+
+.knowledge-card.level-death::before {
+  background: var(--red-700);
+}
+
+.card-body {
+  padding: 16px 16px 14px 20px;
+}
+
+.card-meta,
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.card-meta {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.case-id {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.knowledge-card h3 {
+  margin-bottom: 10px;
+  color: var(--navy-950);
+}
+
+.card-tags {
+  margin-bottom: 12px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 3px 9px;
+  background: var(--navy-100);
+  color: var(--navy-900);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.tag.level {
+  background: var(--amber-100);
+  color: var(--amber-700);
+}
+
+.tag.level-death {
+  background: var(--red-100);
+  color: var(--red-700);
+}
+
+.tag.status-withdrawn {
+  background: #ebe8e1;
+  color: #645f56;
+}
+
+.card-summary {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: #34495b;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.card-experience {
+  margin: 14px 0 0;
+  padding: 11px 12px;
+  background: #f7f6f2;
+  border-left: 3px solid var(--navy-700);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.card-experience strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--navy-900);
+  font-size: 13px;
+}
+
+.card-experience p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 14px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 54px;
+  padding: 7px 12px 7px 20px;
+  background: #faf9f6;
+  border-top: 1px solid var(--soft-line);
+}
+
+.experience-state {
+  color: var(--green-700);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.experience-state.is-pending {
+  color: var(--amber-700);
+}
+
+.case-link {
+  min-height: 44px;
+  padding: 8px 10px;
+  background: transparent;
+  color: var(--navy-800);
+  border: 0;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.empty-state {
+  padding: 48px 20px;
+  background: var(--surface);
+  text-align: center;
+  border: 1px dashed #aeb7bd;
+  border-radius: var(--radius-md);
+}
+
+.empty-state p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.load-more,
+.primary-button,
+.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 10px 18px;
+  border-radius: var(--radius-sm);
+  font-weight: 800;
+}
+
+.load-more {
+  width: 100%;
+  margin-top: 16px;
+  background: var(--surface);
+  color: var(--navy-900);
+  border: 1px solid #9aacb8;
+}
+
+.primary-button {
+  background: var(--navy-900);
+  color: #fff;
+  border: 1px solid var(--navy-900);
+}
+
+.primary-button:hover {
+  background: var(--navy-800);
+}
+
+.secondary-button {
+  background: var(--surface);
+  color: var(--navy-900);
+  border: 1px solid #9aacb8;
+}
+
+.secondary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.response-form,
+.reply-panel {
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.response-form {
+  display: grid;
+  gap: 18px;
+}
+
+.prototype-note {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  background: var(--amber-100);
+  color: #684818;
+  border: 1px solid #ead3aa;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+}
+
+.form-section {
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 18px;
+  border: 0;
+  border-bottom: 1px solid var(--soft-line);
+}
+
+.form-section:last-of-type {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.form-section legend {
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 0;
+  color: var(--navy-950);
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.section-help {
+  margin: -7px 0 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.form-grid {
+  display: grid;
+  gap: 14px;
+}
+
+.conditional-section {
+  padding: 16px;
+  background: #f5f8f4;
+  border: 1px solid #d6e2da;
+  border-radius: var(--radius-sm);
+}
+
+.submit-response {
+  width: 100%;
+}
+
+.field-group select,
+.field-group input,
+.field-group textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 12px;
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid #aeb8bf;
+  border-radius: var(--radius-sm);
+}
+
+.field-group textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+
+.field-help {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.reply-panel {
+  margin-top: 14px;
+}
+
+.reply-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.draft-label {
+  padding: 3px 8px;
+  background: var(--amber-100);
+  color: var(--amber-700);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.draft-label.is-edited {
+  background: var(--green-100);
+  color: var(--green-700);
+}
+
+.draft-editor {
+  margin-top: 16px;
+}
+
+.draft-editor > label {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--navy-900);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.response-output {
+  display: block;
+  width: 100%;
+  min-height: 150px;
+  margin: 0;
+  padding: 16px;
+  background: #f7f6f2;
+  color: #2b4052;
+  border: 1px solid #b7c5bc;
+  border-left: 4px solid var(--amber-600);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  line-height: 1.75;
+  resize: vertical;
+  white-space: pre-wrap;
+}
+
+.response-output:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.draft-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.draft-actions button {
+  width: 100%;
+}
+
+.warning-panel {
+  margin-top: 14px;
+  padding: 13px 14px;
+  background: #fff5e5;
+  color: #684818;
+  border: 1px solid #ead3aa;
+  border-radius: var(--radius-sm);
+}
+
+.warning-panel h4 {
+  margin: 0 0 7px;
+  font-size: 15px;
+}
+
+.warning-panel ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.warning-panel li + li {
+  margin-top: 4px;
+}
+
+.bottom-nav {
+  position: fixed;
+  z-index: 40;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  height: calc(var(--nav-height) + env(safe-area-inset-bottom));
+  padding: 5px max(10px, env(safe-area-inset-left)) env(safe-area-inset-bottom) max(10px, env(safe-area-inset-right));
+  background: rgb(255 255 255 / 96%);
+  border-top: 1px solid #c8ccca;
+  box-shadow: 0 -8px 24px rgb(7 26 43 / 8%);
+  backdrop-filter: blur(14px);
+}
+
+.nav-button {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 58px;
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.nav-button.is-active {
+  background: var(--navy-100);
+  color: var(--navy-950);
+}
+
+dialog {
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+dialog::backdrop {
+  background: rgb(7 26 43 / 58%);
+  backdrop-filter: blur(2px);
+}
+
+.sheet-dialog {
+  width: 100%;
+  max-width: none;
+  margin: auto 0 0;
+}
+
+.dialog-surface,
+.case-surface {
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.dialog-surface {
+  display: grid;
+  gap: 16px;
+  padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+}
+
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.dialog-header h2 {
+  font-size: 24px;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  background: #edf0f1;
+  color: var(--navy-950);
+  border: 1px solid #c5cccf;
+  border-radius: 50%;
+  font-size: 28px;
+  line-height: 1;
+}
+
+.dialog-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.case-dialog {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+}
+
+.case-surface {
+  min-height: 100%;
+}
+
+.sticky-dialog-header {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  padding: 14px 16px;
+  background: var(--navy-950);
+  color: #fff;
+  border-bottom: 3px solid var(--amber-600);
+}
+
+.sticky-dialog-header .eyebrow {
+  color: #ffd58d;
+}
+
+.sticky-dialog-header h2 {
+  font-size: 24px;
+}
+
+.sticky-dialog-header .icon-button {
+  background: transparent;
+  color: #fff;
+  border-color: #7990a2;
+}
+
+.case-detail {
+  display: grid;
+  gap: 18px;
+  padding: 20px 16px calc(32px + env(safe-area-inset-bottom));
+}
+
+.case-summary-panel,
+.detail-section {
+  padding: 16px;
+  background: #f7f6f2;
+  border: 1px solid var(--soft-line);
+  border-radius: var(--radius-md);
+}
+
+.detail-section h3 {
+  margin-bottom: 8px;
+  color: var(--navy-900);
+}
+
+.detail-section p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: minmax(95px, 0.65fr) 1.35fr;
+  gap: 9px 12px;
+  margin: 0;
+}
+
+.detail-grid dt {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.detail-grid dd {
+  margin: 0;
+  color: var(--ink);
+}
+
+.source-link-note {
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--navy-100);
+  color: var(--navy-900);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+}
+
+.toast {
+  position: fixed;
+  z-index: 80;
+  right: 16px;
+  bottom: calc(var(--nav-height) + 18px + env(safe-area-inset-bottom));
+  left: 16px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 12px 16px;
+  background: var(--navy-950);
+  color: #fff;
+  text-align: center;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+}
+
+@media (min-width: 720px) {
+  .main-content {
+    padding: 32px 24px 56px;
+  }
+
+  .search-panel {
+    margin-right: 0;
+    margin-left: 0;
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .knowledge-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .response-form,
+  .reply-panel {
+    padding: 24px;
+  }
+
+  .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .form-grid.three-columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .form-grid .full-width {
+    grid-column: 1 / -1;
+  }
+
+  .draft-actions {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .sheet-dialog {
+    width: min(520px, calc(100% - 40px));
+    margin: auto;
+  }
+
+  .dialog-surface {
+    border-radius: var(--radius-md);
+  }
+
+  .case-dialog {
+    width: min(760px, calc(100% - 40px));
+    height: min(820px, calc(100% - 40px));
+    margin: auto;
+  }
+
+  .case-surface {
+    min-height: 100%;
+    border-radius: var(--radius-md);
+  }
+
+  .bottom-nav {
+    right: 50%;
+    left: auto;
+    width: min(520px, calc(100% - 32px));
+    transform: translateX(50%);
+    border: 1px solid #c8ccca;
+    border-bottom: 0;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Refined botanical theme: calm, warm, and designed for mobile reading. */
+:root {
+  --navy-950: #173f37;
+  --navy-900: #1f5b4d;
+  --navy-800: #2d6b5d;
+  --navy-700: #4f7d70;
+  --navy-100: #e1eee8;
+  --ink: #20342f;
+  --muted: #667771;
+  --canvas: #f3f5ef;
+  --surface: #fffefa;
+  --line: #d9e1da;
+  --soft-line: #e8ece7;
+  --amber-700: #93641f;
+  --amber-600: #c38a31;
+  --amber-100: #f6ead2;
+  --red-700: #a5443e;
+  --red-100: #f7e1de;
+  --green-700: #276451;
+  --green-100: #deeee6;
+  --focus: #d69b3d;
+  --shadow: 0 18px 42px rgb(37 73 63 / 12%);
+  --radius-sm: 13px;
+  --radius-md: 21px;
+}
+
+html,
+body {
+  background:
+    radial-gradient(circle at 8% 9%, rgb(219 233 220 / 70%) 0 95px, transparent 96px),
+    linear-gradient(180deg, #f8f8f2 0, var(--canvas) 420px);
+}
+
+.app-header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    linear-gradient(135deg, #173f37 0%, #246152 62%, #397463 100%);
+  border-bottom: 0;
+}
+
+.app-header::before,
+.app-header::after {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  pointer-events: none;
+}
+
+.app-header::before {
+  width: 220px;
+  height: 220px;
+  top: -142px;
+  right: -50px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 42% 58% 58% 42% / 55% 45% 55% 45%;
+  transform: rotate(24deg);
+}
+
+.app-header::after {
+  width: 118px;
+  height: 58px;
+  right: 22px;
+  bottom: -35px;
+  background: rgb(196 220 200 / 13%);
+  border-radius: 100% 0 100% 0;
+  transform: rotate(-18deg);
+}
+
+.header-inner {
+  align-items: center;
+  padding: 28px 20px 27px;
+}
+
+.app-header .eyebrow {
+  margin-bottom: 7px;
+  color: #cde3d5;
+  letter-spacing: .14em;
+}
+
+h1 {
+  font-weight: 800;
+  letter-spacing: .035em;
+}
+
+.header-count {
+  min-width: 72px;
+  padding: 10px 11px 9px;
+  background: rgb(255 255 255 / 10%);
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 17px;
+  text-align: center;
+  backdrop-filter: blur(8px);
+}
+
+.header-count strong {
+  color: #f4d9a5;
+  font-size: 29px;
+}
+
+.header-count span {
+  color: #e1eee8;
+}
+
+.main-content {
+  padding-top: 28px;
+}
+
+.section-intro {
+  position: relative;
+  margin-bottom: 20px;
+  padding-left: 16px;
+}
+
+.section-intro::before {
+  position: absolute;
+  top: 4px;
+  bottom: 3px;
+  left: 0;
+  width: 5px;
+  background: linear-gradient(var(--amber-600), #dfbb71);
+  border-radius: 99px;
+  content: "";
+}
+
+.section-intro .eyebrow {
+  color: #7a735f;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+.section-intro h2 {
+  color: #173f37;
+}
+
+.search-panel {
+  margin-bottom: 20px;
+  padding-top: 12px;
+  background: rgb(243 245 239 / 92%);
+  border-bottom-color: transparent;
+}
+
+.search-control {
+  min-height: 54px;
+  padding: 0 14px;
+  border-color: #cbd8d0;
+  border-radius: 17px;
+  box-shadow: 0 7px 24px rgb(42 78 68 / 7%);
+}
+
+.search-control:focus-within {
+  border-color: #57907e;
+  box-shadow: 0 0 0 3px rgb(87 144 126 / 18%), 0 8px 24px rgb(42 78 68 / 8%);
+}
+
+.filter-trigger {
+  min-height: 48px;
+  background: #e6efe8;
+  color: #285d50;
+  border-color: #c9d9d0;
+  border-radius: 15px;
+}
+
+.filter-trigger::before {
+  width: 8px;
+  height: 14px;
+  background: #6f9b82;
+  border-radius: 100% 0 100% 0;
+  content: "";
+  transform: rotate(30deg);
+}
+
+.results-heading {
+  padding: 0 3px;
+}
+
+.knowledge-list {
+  gap: 15px;
+}
+
+.knowledge-card {
+  overflow: visible;
+  border-color: #dbe4dc;
+  border-radius: 22px;
+  box-shadow: 0 8px 28px rgb(45 83 72 / 8%);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+
+.knowledge-card::before {
+  top: 18px;
+  bottom: auto;
+  left: -4px;
+  width: 8px;
+  height: 46px;
+  background: var(--amber-600);
+  border-radius: 0 8px 8px 0;
+}
+
+.knowledge-card:focus-within {
+  box-shadow: 0 0 0 3px rgb(79 125 112 / 18%), 0 12px 34px rgb(45 83 72 / 12%);
+}
+
+.card-body {
+  padding: 19px 18px 15px 21px;
+}
+
+.card-meta {
+  margin-bottom: 10px;
+  color: #73817c;
+}
+
+.case-id {
+  color: #316858;
+  letter-spacing: .025em;
+}
+
+.knowledge-card h3 {
+  color: #1b4138;
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+.tag {
+  min-height: 29px;
+  padding: 3px 10px;
+  background: #e8f0ea;
+  color: #315f52;
+  border: 1px solid #d4e3da;
+  font-weight: 700;
+}
+
+.tag.level {
+  border-color: #edd9b5;
+}
+
+.tag.level-death {
+  border-color: #edcbc7;
+}
+
+.card-summary {
+  color: #40534e;
+  line-height: 1.75;
+}
+
+.card-experience {
+  margin-top: 16px;
+  padding: 13px 14px;
+  background: #f2f5f0;
+  border: 0;
+  border-radius: 14px;
+}
+
+.card-experience strong {
+  position: relative;
+  padding-left: 18px;
+  color: #2d6656;
+}
+
+.card-experience strong::before {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  width: 9px;
+  height: 14px;
+  background: #7fa98d;
+  border-radius: 100% 0 100% 0;
+  content: "";
+  transform: rotate(28deg);
+}
+
+.card-footer {
+  padding: 8px 13px 8px 20px;
+  background: #fbfcf8;
+  border-radius: 0 0 22px 22px;
+}
+
+.case-link {
+  padding-right: 14px;
+  padding-left: 14px;
+  background: #e2eee7;
+  color: #245c4d;
+  border-radius: 12px;
+  text-decoration: none;
+}
+
+.case-link::after {
+  margin-left: 5px;
+  content: "\2192";
+}
+
+.load-more,
+.primary-button,
+.secondary-button {
+  border-radius: 14px;
+}
+
+.load-more {
+  background: #fffefa;
+  color: #245c4d;
+  border-color: #bcd0c4;
+}
+
+.primary-button {
+  background: linear-gradient(135deg, #1f5b4d, #347261);
+  border-color: #1f5b4d;
+  box-shadow: 0 7px 18px rgb(31 91 77 / 17%);
+}
+
+.secondary-button {
+  color: #285d50;
+  border-color: #bcd0c4;
+}
+
+.response-form,
+.reply-panel {
+  border-color: #dbe4dc;
+  border-radius: 22px;
+  box-shadow: 0 8px 28px rgb(45 83 72 / 7%);
+}
+
+.field-group select,
+.field-group input,
+.field-group textarea {
+  background: #fffefa;
+  border-color: #c5d4cb;
+  border-radius: 14px;
+}
+
+.response-output {
+  background: #f2f5f0;
+  border-color: #c5d4cb;
+  border-left-color: #7fa98d;
+  border-radius: 0 14px 14px 0;
+}
+
+.bottom-nav {
+  background: rgb(255 254 250 / 95%);
+  border-top-color: #d8e1da;
+  box-shadow: 0 -9px 28px rgb(34 70 60 / 9%);
+}
+
+.nav-button {
+  color: #76827e;
+  border-radius: 15px;
+}
+
+.nav-button.is-active {
+  background: #e2eee7;
+  color: #205949;
+}
+
+dialog::backdrop {
+  background: rgb(18 52 44 / 58%);
+}
+
+.dialog-surface {
+  border-radius: 25px 25px 0 0;
+}
+
+.icon-button {
+  background: #edf3ee;
+  color: #245c4d;
+  border-color: #d1ddd5;
+}
+
+.sticky-dialog-header {
+  padding-top: calc(17px + env(safe-area-inset-top));
+  padding-bottom: 17px;
+  background:
+    radial-gradient(circle at 88% -30%, rgb(255 255 255 / 14%) 0 90px, transparent 91px),
+    linear-gradient(135deg, #173f37, #2b6858);
+  border-bottom: 0;
+}
+
+.sticky-dialog-header .eyebrow {
+  color: #cde3d5;
+}
+
+.case-detail {
+  background: #f4f6f1;
+}
+
+.case-summary-panel,
+.detail-section {
+  background: #fffefa;
+  border-color: #dce5de;
+  border-radius: 18px;
+  box-shadow: 0 5px 18px rgb(45 83 72 / 6%);
+}
+
+.detail-section h3 {
+  color: #245c4d;
+}
+
+.source-link-note {
+  background: #e2eee7;
+  color: #245c4d;
+  border: 1px solid #cfe0d6;
+  border-radius: 14px;
+}
+
+.toast {
+  background: #173f37;
+  border-radius: 14px;
+}
+
+@media (hover: hover) {
+  .knowledge-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 36px rgb(45 83 72 / 12%);
+  }
+}
+
+@media (min-width: 720px) {
+  .dialog-surface,
+  .case-surface,
+  .bottom-nav {
+    border-radius: 22px;
+  }
+}
+
+/* Mobile-first fill-in response templates */
+.mobile-template-page {
+  font-size: 16px;
+}
+
+.mobile-template-page .compact-header {
+  padding-block: 14px;
+}
+
+.mobile-template-page .compact-header h1 {
+  font-size: clamp(24px, 7vw, 32px);
+}
+
+.template-main {
+  width: min(100% - 24px, 760px);
+  margin-inline: auto;
+  padding-bottom: 130px;
+}
+
+.template-intro {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  background: #eaf3ed;
+  border-left: 4px solid #2f725e;
+  border-radius: 0 12px 12px 0;
+  color: #234b40;
+}
+
+.template-intro p {
+  margin: 0 0 4px;
+  font-weight: 800;
+}
+
+.template-intro span {
+  color: #52645e;
+  font-size: 14px;
+}
+
+.template-form {
+  display: grid;
+  gap: 14px;
+}
+
+.template-step {
+  padding: 18px 16px;
+  background: #fffefa;
+  border: 1px solid #d8e1da;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgb(34 70 60 / 7%);
+}
+
+.step-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.step-heading h2 {
+  margin: 0;
+  color: #163f34;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.step-heading p {
+  margin: 3px 0 0;
+  color: #65756f;
+  font-size: 14px;
+}
+
+.step-number {
+  display: grid;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  background: #205949;
+  color: #fff;
+  border-radius: 50%;
+  font-weight: 900;
+}
+
+.event-type-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.event-type-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 9px 11px;
+  background: #fff;
+  color: #314a43;
+  border: 2px solid #d6ded9;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.event-type-card:has(input:checked) {
+  background: #e4f0e8;
+  color: #174b3d;
+  border-color: #2e735e;
+  box-shadow: 0 0 0 2px rgb(46 115 94 / 12%);
+}
+
+.event-type-card input,
+.channel-picker input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.event-type-card:focus-within,
+.channel-picker label:focus-within {
+  outline: 3px solid rgb(38 109 88 / 30%);
+  outline-offset: 2px;
+}
+
+.type-marker {
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  background: #edf1ee;
+  color: #315c4f;
+  border-radius: 9px;
+  font-size: 16px;
+}
+
+.event-type-card:has(input:checked) .type-marker {
+  background: #2d715c;
+  color: #fff;
+}
+
+.channel-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.channel-picker legend {
+  margin-bottom: 8px;
+  color: #344b44;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.channel-picker label {
+  position: relative;
+  display: grid;
+  min-height: 48px;
+  place-items: center;
+  padding: 8px;
+  background: #f4f6f4;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  color: #596761;
+  font-weight: 800;
+  text-align: center;
+  cursor: pointer;
+}
+
+.channel-picker label:has(input:checked) {
+  background: #e4f0e8;
+  color: #174b3d;
+  border-color: #2e735e;
+}
+
+.template-fields {
+  display: grid;
+  gap: 14px;
+}
+
+.template-field {
+  display: grid;
+  gap: 7px;
+}
+
+.template-field label,
+.mobile-template-page .draft-editor label {
+  color: #263e37;
+  font-size: 16px;
+  font-weight: 850;
+}
+
+.template-field textarea,
+.mobile-template-page .response-output {
+  width: 100%;
+  min-height: 86px;
+  padding: 13px 14px;
+  background: #fff;
+  color: #1f312c;
+  border: 1px solid #aebdb5;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.template-field textarea:focus,
+.mobile-template-page .response-output:focus {
+  border-color: #2f725e;
+  outline: 3px solid rgb(47 114 94 / 16%);
+}
+
+.apply-template {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 18px;
+  font-size: 17px;
+}
+
+.compact-reply-panel {
+  margin-top: 14px;
+}
+
+.compact-reply-panel .step-heading {
+  align-items: center;
+}
+
+.compact-reply-panel .draft-label {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.mobile-template-page .mobile-draft {
+  min-height: 360px;
+  font-size: 17px;
+  line-height: 1.7;
+}
+
+.template-checklist {
+  margin-top: 14px;
+  padding: 14px 16px;
+  background: #f5f3e8;
+  border-radius: 10px;
+}
+
+.template-checklist h3 {
+  margin: 0 0 8px;
+  color: #50492d;
+  font-size: 16px;
+}
+
+.template-checklist ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 22px;
+  color: #625d45;
+  font-size: 15px;
+}
+
+.mobile-draft-actions {
+  position: sticky;
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  z-index: 4;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin: 18px -6px -8px;
+  padding: 9px 6px;
+  background: rgb(255 254 250 / 96%);
+  backdrop-filter: blur(10px);
+}
+
+.mobile-draft-actions button {
+  min-height: 48px;
+  font-size: 15px;
+}
+
+@media (min-width: 620px) {
+  .event-type-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .template-step {
+    padding: 22px;
+  }
+}
+
+/* Clickable paragraph editor */
+.interactive-template {
+  margin: 0;
+  padding: 18px 16px;
+  background: #f8faf7;
+  color: #263b35;
+  border: 1px solid #ccd8d0;
+  border-radius: 14px;
+  font-size: 18px;
+  line-height: 2.25;
+  letter-spacing: 0.01em;
+}
+
+.template-slot {
+  display: inline;
+  min-height: 44px;
+  margin: 2px 3px;
+  padding: 7px 9px;
+  background: #fff2bd;
+  color: #674e00;
+  border: 1px dashed #b28b22;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.55;
+  text-align: left;
+  vertical-align: baseline;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.template-slot.is-filled {
+  background: #dff0e5;
+  color: #174d3c;
+  border-color: #559276;
+  border-style: solid;
+}
+
+.template-slot:focus-visible {
+  outline: 3px solid rgb(47 114 94 / 24%);
+  outline-offset: 2px;
+}
+
+.full-editor {
+  display: grid;
+  gap: 8px;
+}
+
+.full-editor[hidden],
+.interactive-template[hidden] {
+  display: none;
+}
+
+.editor-note {
+  margin: 0;
+  color: #6b756f;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.paragraph-actions {
+  position: sticky;
+  z-index: 4;
+  bottom: env(safe-area-inset-bottom);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin: 18px -6px -8px;
+  padding: 9px 6px;
+  background: rgb(255 254 250 / 96%);
+  backdrop-filter: blur(10px);
+}
+
+.paragraph-actions button {
+  min-height: 48px;
+  padding-inline: 10px;
+  font-size: 15px;
+}
+
+.slot-dialog {
+  width: 100%;
+  max-width: none;
+  max-height: min(78vh, 680px);
+  margin: auto 0 0;
+}
+
+.slot-dialog-surface {
+  display: grid;
+  gap: 16px;
+  max-height: min(78vh, 680px);
+  padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: #fffefa;
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -12px 36px rgb(23 63 55 / 20%);
+}
+
+.slot-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.slot-dialog-header h2 {
+  margin: 2px 0 0;
+  color: #173f37;
+  font-size: 22px;
+}
+
+.dialog-kicker {
+  color: #62736c;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.slot-options {
+  display: grid;
+  gap: 9px;
+}
+
+.slot-option {
+  min-height: 50px;
+  padding: 12px 14px;
+  background: #f3f7f4;
+  color: #29483f;
+  border: 1px solid #c8d6cd;
+  border-radius: 11px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 750;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.slot-option.is-selected {
+  background: #e1efe6;
+  color: #174d3c;
+  border-color: #4f8c72;
+}
+
+.slot-custom {
+  display: grid;
+  gap: 7px;
+  padding-top: 2px;
+}
+
+.slot-custom label {
+  color: #263e37;
+  font-size: 16px;
+  font-weight: 850;
+}
+
+.slot-custom textarea {
+  width: 100%;
+  min-height: 86px;
+  padding: 12px 13px;
+  color: #1f312c;
+  border: 1px solid #aebdb5;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.slot-custom textarea:focus {
+  border-color: #2f725e;
+  outline: 3px solid rgb(47 114 94 / 16%);
+}
+
+.slot-dialog-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+
+.slot-dialog-actions button {
+  min-height: 48px;
+}
+
+@media (min-width: 620px) {
+  .slot-dialog {
+    width: min(100% - 32px, 620px);
+    margin: auto;
+  }
+
+  .slot-dialog-surface {
+    border-radius: 22px;
+  }
+
+  .interactive-template {
+    padding: 22px;
+    font-size: 19px;
+  }
+}
+
+/* Crisis case knowledge library */
+.library-heading {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.library-heading .section-intro {
+  margin-bottom: 0;
+}
+
+.add-case-button {
+  width: 100%;
+}
+
+.case-knowledge-card::before {
+  background: #2f725e;
+}
+
+.case-completeness {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.empty-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 12px;
+  place-items: center;
+  background: #e2eee7;
+  color: #205949;
+  border-radius: 50%;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.empty-state .primary-button {
+  margin-top: 20px;
+}
+
+.case-form-dialog {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+}
+
+.case-form-surface {
+  min-height: 100%;
+  background: #f4f6f1;
+}
+
+.form-dialog-header {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: calc(16px + env(safe-area-inset-top)) 16px 16px;
+  background: linear-gradient(135deg, #173f37, #2b6858);
+  color: #fff;
+  box-shadow: 0 4px 16px rgb(23 63 55 / 16%);
+}
+
+.form-dialog-header h2 {
+  font-size: clamp(24px, 7vw, 32px);
+}
+
+.form-dialog-header .eyebrow {
+  color: #cde3d5;
+}
+
+.form-dialog-header .icon-button {
+  flex: 0 0 46px;
+  background: transparent;
+  color: #fff;
+  border-color: #8db4a6;
+}
+
+.case-form-body {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 900px);
+  margin-inline: auto;
+  padding: 16px 16px 104px;
+}
+
+.required-note {
+  margin: 0;
+  padding: 12px 14px;
+  background: #fff7e9;
+  color: #684818;
+  border: 1px solid #ead3aa;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+}
+
+.required-note span,
+.case-form-body label span,
+.type-checkboxes > legend > span {
+  color: #a33b36;
+}
+
+.case-form-body .form-section {
+  padding: 18px 16px;
+  background: #fffefa;
+  border: 1px solid #d8e1da;
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgb(45 83 72 / 5%);
+}
+
+.case-form-body .form-section legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-size: 19px;
+}
+
+.case-form-body .form-section > legend > span:first-child {
+  display: inline-grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  background: #205949;
+  color: #fff;
+  border-radius: 50%;
+  font-size: 12px;
+}
+
+.case-form-body .field-group {
+  min-width: 0;
+}
+
+.case-form-body .field-group + .field-group,
+.case-form-body .type-checkboxes + .field-group {
+  margin-top: 14px;
+}
+
+.case-form-body .form-grid .field-group + .field-group {
+  margin-top: 0;
+}
+
+.case-form-body input,
+.case-form-body textarea {
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.case-form-body textarea {
+  min-height: 120px;
+}
+
+.field-error {
+  display: block;
+  min-height: 20px;
+  margin-top: 4px;
+  color: #a33b36;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.type-checkboxes {
+  min-width: 0;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.type-checkboxes > legend {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--navy-900);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.type-checkboxes > legend small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.checkbox-option {
+  position: relative;
+  display: grid;
+  min-height: 48px;
+  place-items: center;
+  padding: 8px;
+  background: #f4f6f4;
+  color: #50615a;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  font-weight: 800;
+  text-align: center;
+  cursor: pointer;
+}
+
+.checkbox-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.checkbox-option:has(input:checked) {
+  background: #e4f0e8;
+  color: #174b3d;
+  border-color: #2e735e;
+}
+
+.checkbox-option:focus-within {
+  outline: 3px solid rgb(38 109 88 / 25%);
+  outline-offset: 2px;
+}
+
+.form-dialog-actions {
+  position: fixed;
+  z-index: 4;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: minmax(100px, 0.7fr) minmax(180px, 1.3fr);
+  gap: 8px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: rgb(255 254 250 / 96%);
+  border-top: 1px solid #d8e1da;
+  backdrop-filter: blur(10px);
+}
+
+.form-dialog-actions button {
+  min-height: 50px;
+}
+
+.case-detail-actions {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: rgb(255 254 250 / 96%);
+  border-top: 1px solid #d8e1da;
+  backdrop-filter: blur(10px);
+}
+
+.danger-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 10px 16px;
+  background: #fff;
+  color: #983c37;
+  border: 1px solid #c98782;
+  border-radius: var(--radius-sm);
+  font-weight: 800;
+}
+
+/* Email / LINE text response — V2 */
+.response-v2-page {
+  background: #f2f3ef;
+}
+
+.v2-header-inner {
+  align-items: center;
+}
+
+.version-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 2px 8px;
+  vertical-align: middle;
+  background: #f4c66d;
+  color: #402c0c;
+  border-radius: 6px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.header-channel {
+  margin: 4px 0 0;
+  color: #dbe7e2;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.response-v2-main {
+  padding-bottom: 112px;
+}
+
+.screenshot-warning {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 14px;
+  background: #fff5e6;
+  color: #5f3d0d;
+  border: 1px solid #dfbd7f;
+  border-left: 5px solid #a76209;
+  border-radius: 10px;
+}
+
+.warning-symbol {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  background: #8b4f06;
+  color: #fff;
+  border-radius: 50%;
+  font-weight: 900;
+}
+
+.screenshot-warning h2,
+.screenshot-warning p {
+  margin: 0;
+}
+
+.screenshot-warning h2 {
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.screenshot-warning p {
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.reply-structure {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 14px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #cad5cf;
+  border-radius: 10px;
+}
+
+.reply-structure div {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
+  padding: 10px 6px;
+  text-align: center;
+}
+
+.reply-structure div + div {
+  border-left: 1px solid #dce3df;
+}
+
+.reply-structure span {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 4px;
+  place-items: center;
+  background: #205949;
+  color: #fff;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.reply-structure strong {
+  color: #29463d;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.v2-form {
+  display: grid;
+  gap: 14px;
+}
+
+.v2-panel {
+  padding: 18px 16px;
+  background: #fffefa;
+  border: 1px solid #d5ddd8;
+  border-radius: 12px;
+}
+
+.v2-field {
+  margin-top: 16px;
+}
+
+.v2-field label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: #203c34;
+  font-weight: 850;
+}
+
+.v2-field label small {
+  color: #66746e;
+  font-size: 12px;
+}
+
+.v2-field input,
+.v2-field textarea,
+.v2-draft {
+  width: 100%;
+  padding: 12px 13px;
+  background: #fff;
+  color: #1d302a;
+  border: 1px solid #aab9b1;
+  border-radius: 8px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.v2-field textarea,
+.v2-draft {
+  resize: vertical;
+}
+
+.v2-field p {
+  margin: 5px 0 0;
+  color: #68756f;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.v2-draft {
+  min-height: 210px;
+  margin-top: 16px;
+  border-width: 2px;
+  font-size: 17px;
+  line-height: 1.8;
+}
+
+.draft-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 5px;
+  color: #68756f;
+  font-size: 12px;
+}
+
+.approval-panel {
+  border-color: #d5c08f;
+}
+
+.release-check {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 10px;
+  min-height: 64px;
+  margin-top: 12px;
+  padding: 12px;
+  background: #f7f8f5;
+  border: 1px solid #d0d8d3;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.release-check input {
+  width: 22px;
+  height: 22px;
+  margin: 2px 0 0;
+  accent-color: #205949;
+}
+
+.release-check span,
+.release-check small {
+  display: block;
+}
+
+.release-check strong {
+  color: #263d36;
+}
+
+.release-check small {
+  margin-top: 2px;
+  color: #68756f;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.approval-status {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 850;
+  text-align: center;
+}
+
+.approval-status.is-draft {
+  background: #f9e2df;
+  color: #7c302c;
+  border: 1px solid #dea5a0;
+}
+
+.approval-status.is-approved {
+  background: #e0eee7;
+  color: #1f5b43;
+  border: 1px solid #9dc4b2;
+}
+
+.v2-actions {
+  position: fixed;
+  z-index: 5;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: minmax(120px, 0.8fr) minmax(180px, 1.2fr);
+  gap: 8px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  background: rgb(255 254 250 / 97%);
+  border-top: 1px solid #cad4ce;
+  backdrop-filter: blur(10px);
+}
+
+.v2-actions button {
+  min-height: 52px;
+  padding-inline: 10px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (min-width: 620px) {
+  .reply-structure strong {
+    font-size: 14px;
+  }
+
+  .v2-panel {
+    padding: 22px;
+  }
+
+  .v2-actions {
+    right: max(0px, calc((100% - 760px) / 2));
+    left: max(0px, calc((100% - 760px) / 2));
+  }
+}
+
+@media (min-width: 620px) {
+  .library-heading {
+    grid-template-columns: 1fr auto;
+    align-items: end;
+  }
+
+  .add-case-button {
+    width: auto;
+  }
+
+  .form-grid.two-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .checkbox-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .form-dialog-actions {
+    right: max(0px, calc((100% - 900px) / 2));
+    left: max(0px, calc((100% - 900px) / 2));
+  }
+}
+
+/* AI crisis response V2 — contact-first workflow */
+.response-v2-page .response-v2-main {
+  max-width: 760px;
+  padding-bottom: 40px;
+}
+
+.channel-entry {
+  border-top: 4px solid #2e735e;
+}
+
+.contact-channel-grid,
+.scenario-grid {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.contact-channel-card,
+.scenario-option {
+  position: relative;
+  cursor: pointer;
+}
+
+.contact-channel-card input,
+.scenario-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.contact-channel-card {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 12px;
+  min-height: 72px;
+  align-items: center;
+  padding: 12px 14px;
+  background: #f7f8f5;
+  color: #243d35;
+  border: 2px solid #cbd5cf;
+  border-radius: 10px;
+}
+
+.contact-channel-card:has(input:checked) {
+  background: #e4f0e8;
+  color: #123e32;
+  border-color: #2e735e;
+  box-shadow: inset 0 0 0 1px #2e735e;
+}
+
+.contact-channel-card:focus-within,
+.scenario-option:focus-within {
+  outline: 3px solid rgb(38 109 88 / 28%);
+  outline-offset: 2px;
+}
+
+.channel-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  background: #fff;
+  color: #205949;
+  border: 1px solid #b7c9c0;
+  border-radius: 50%;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.contact-channel-card strong,
+.contact-channel-card small {
+  display: block;
+}
+
+.contact-channel-card strong {
+  font-size: 18px;
+}
+
+.contact-channel-card small {
+  margin-top: 2px;
+  color: #64736c;
+  font-size: 13px;
+}
+
+.compact-step-heading {
+  margin-bottom: 4px;
+}
+
+.contact-record-grid {
+  display: grid;
+  gap: 0 14px;
+}
+
+.sensitive-warning {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 12px;
+  padding: 14px;
+  background: #f9e9e6;
+  color: #682c28;
+  border: 1px solid #dca8a2;
+  border-left: 5px solid #9b4039;
+  border-radius: 10px;
+}
+
+.sensitive-warning h2,
+.sensitive-warning p {
+  margin: 0;
+}
+
+.sensitive-warning h2 {
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.sensitive-warning p {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.channel-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.channel-panel[hidden] {
+  display: none;
+}
+
+.scenario-grid {
+  grid-template-columns: 1fr;
+}
+
+.scenario-option span {
+  display: grid;
+  min-height: 50px;
+  place-items: center;
+  padding: 10px 12px;
+  background: #fff;
+  color: #31483f;
+  border: 1px solid #b9c7c0;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.scenario-option:has(input:checked) span {
+  background: #205949;
+  color: #fff;
+  border-color: #205949;
+}
+
+.script-panel {
+  border-top: 4px solid #d2a452;
+}
+
+.script-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.script-heading h2 {
+  margin: 2px 0 0;
+  color: #203c34;
+  font-size: 20px;
+}
+
+.script-kicker {
+  color: #8a5b13;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.compact-copy {
+  width: auto;
+  min-height: 42px;
+  flex: 0 0 auto;
+  padding: 8px 12px;
+}
+
+.script-draft {
+  min-height: 150px;
+}
+
+.guardrail-list {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 12px 12px 12px 32px;
+  background: #f5f7f4;
+  color: #44564f;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.written-event-grid {
+  margin-top: 16px;
+}
+
+.written-interactive {
+  margin-top: 16px;
+}
+
+.response-v2-page .approval-panel {
+  margin-bottom: 0;
+}
+
+@media (min-width: 620px) {
+  .contact-channel-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .contact-channel-card {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    min-height: 126px;
+    text-align: center;
+  }
+
+  .contact-record-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .scenario-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .face-scenario-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>
+<style>.demo-notice{max-width:1040px;margin:12px auto 0;padding:12px 16px;background:#fff4d6;color:#704b00;border-left:4px solid #e6a400;font:14px/1.6 system-ui,sans-serif}</style>
+<style>
+/* ===== 重大新聞區塊（新增） ===== */
+.view[hidden], .header-count[hidden], .tab-badge[hidden], .news-empty[hidden] { display: none !important; }
+.block-tabs { display: flex; gap: 6px; width: fit-content; max-width: 100%; margin: 0 0 22px; padding: 5px; background: #e6ece6; border: 1px solid #d3dfd6; border-radius: 16px; }
+.block-tab { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 18px; background: transparent; color: #4a635b; border: 0; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.block-tab[aria-selected="true"] { background: #fff; color: #173f37; box-shadow: 0 2px 10px rgb(23 63 55 / 12%); }
+.block-tab:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.tab-badge { min-width: 22px; padding: 0 7px; background: #c62828; color: #fff; border-radius: 999px; font-size: 12px; line-height: 21px; text-align: center; }
+.news-note { margin: -6px 0 16px; color: var(--muted); font-size: 13px; }
+.news-toolbar { display: grid; gap: 12px; margin-bottom: 14px; }
+.news-toolbar .search-control { background: #fff; }
+.status-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.status-chip { min-height: 38px; padding: 6px 14px; background: #fff; color: #285d50; border: 1px solid #c9d9d0; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.status-chip[aria-pressed="true"] { background: #285d50; color: #fff; border-color: #285d50; }
+.status-chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.news-card::before { background: #c62828 !important; }
+.news-card.is-active::before { background: #1565c0 !important; }
+.news-card.is-closed::before { background: #90a4ae !important; }
+.news-card.is-closed h3 { color: #546e7a; }
+.tag.news-score { background: #c62828; color: #fff; border-color: #c62828; }
+.tag.news-status-pending { background: #ffebee; color: #b71c1c; border-color: #f5c6c6; }
+.tag.news-status-active { background: #e3f2fd; color: #0d47a1; border-color: #bbdefb; }
+.tag.news-status-closed { background: #eceff1; color: #455a64; border-color: #cfd8dc; }
+.news-link { color: var(--navy-800); font-weight: 700; word-break: break-all; }
+.news-log { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.news-log li { padding: 10px 12px; background: #fff; border: 1px solid var(--soft-line); border-radius: 10px; }
+.news-log .log-meta { display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; font-weight: 700; }
+.news-log p { margin: 0; white-space: pre-wrap; }
+.news-append { display: grid; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.news-append-row { display: grid; gap: 10px; }
+.news-append .primary-button { justify-self: end; }
+.news-name-target { margin: 0 0 14px; padding: 12px 14px; background: #ffebee; color: #8e1f1f; border-radius: var(--radius-sm); font-size: 14px; line-height: 1.6; }
+.news-form-header { background: linear-gradient(135deg, #8e1f1f, #c62828) !important; }
+.news-form-header .icon-button { border-color: #f1a5a5 !important; }
+@media (min-width: 620px) {
+  .news-toolbar { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .news-append-row { grid-template-columns: 1fr 1fr; }
+}
+</style></head>
+<body class="standalone-page case-library-page">
+  <a class="skip-link" href="#main-content">跳至主要內容</a>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div>
+        <p class="eyebrow">危機事件經驗管理</p>
+        <h1>危機事件知識庫</h1>
+      </div>
+      <div id="case-header-count" class="header-count" aria-label="案例總數">
+        <strong id="total-count">0</strong>
+        <span>筆案例</span>
+      </div>
+      <div id="news-header-count" class="header-count" aria-label="重大新聞總數" hidden>
+        <strong id="news-total-count">0</strong>
+        <span>則重大新聞</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="demo-notice" role="note">展示 DEMO：無 AI 功能。可試用新增、修改、刪除；變更僅在本次開啟期間有效，重新整理即還原。</div>
+  <main id="main-content" class="main-content" tabindex="-1">
+    <nav class="block-tabs" role="tablist" aria-label="切換區塊">
+      <button id="tab-cases" class="block-tab" type="button" role="tab" aria-selected="true" aria-controls="case-block">事件案例</button>
+      <button id="tab-news" class="block-tab" type="button" role="tab" aria-selected="false" aria-controls="news-block" tabindex="-1">重大新聞<span id="news-tab-badge" class="tab-badge" hidden>0</span></button>
+    </nav>
+    <section id="case-block" class="view" role="tabpanel" aria-labelledby="knowledge-heading">
+      <div class="library-heading">
+        <div class="section-intro">
+          <p class="eyebrow">累積事件脈絡、回應與改善經驗</p>
+          <h2 id="knowledge-heading">事件案例</h2>
+        </div>
+        <button id="open-case-form" class="primary-button add-case-button" type="button">＋ 新增事件案例</button>
+      </div>
+
+      <div class="search-panel">
+        <label for="knowledge-search">搜尋事件名稱、廠別、關注議題或處理經驗</label>
+        <div class="search-control">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="knowledge-search" type="search" inputmode="search" placeholder="例如：和平廠、環境、媒體提問" autocomplete="off">
+          <button id="clear-search" class="clear-button" type="button" aria-label="清除搜尋" hidden>清除</button>
+        </div>
+        <button id="open-filters" class="filter-trigger" type="button" aria-haspopup="dialog" aria-controls="filter-dialog">
+          <span>篩選案例</span>
+          <span id="filter-count" class="filter-count" hidden>0</span>
+        </button>
+      </div>
+
+      <div class="results-heading">
+        <p id="result-status" role="status" aria-live="polite">目前沒有案例</p>
+        <button id="reset-filters" class="text-button" type="button" hidden>清除條件</button>
+      </div>
+
+      <div id="knowledge-list" class="knowledge-list" aria-label="事件案例列表"></div>
+      <div id="empty-state" class="empty-state" role="status">
+        <div class="empty-icon" aria-hidden="true">＋</div>
+        <h3>建立第一筆事件案例</h3>
+        <p>將事件經過、外界關注、公司回應及經驗完整收錄，供未來處理相似事件時參考。</p>
+        <button id="empty-add-case" class="primary-button" type="button">新增事件案例</button>
+      </div>
+      <button id="load-more" class="load-more" type="button" hidden>載入更多案例</button>
+    </section>
+
+    <section id="news-block" class="view" role="tabpanel" aria-labelledby="news-heading" hidden>
+      <div class="library-heading">
+        <div class="section-intro">
+          <p class="eyebrow">LINE 推播 7 分重大快訊・立案追蹤</p>
+          <h2 id="news-heading">重大新聞</h2>
+        </div>
+        <button id="open-news-form" class="primary-button add-case-button" type="button">＋ 新增重大新聞</button>
+      </div>
+      <p class="news-note">測試版：立案紀錄存在這台裝置的瀏覽器，換裝置或清除瀏覽資料就看不到；正式版會改存雲端。</p>
+
+      <div class="news-toolbar">
+        <div class="search-control">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="news-search" type="search" inputmode="search" placeholder="搜尋標題、來源、承辦人或處理紀錄" autocomplete="off" aria-label="搜尋重大新聞">
+        </div>
+        <div id="news-status-filters" class="status-filters" role="group" aria-label="依處理狀態篩選"></div>
+      </div>
+
+      <div class="results-heading">
+        <p id="news-result-status" role="status" aria-live="polite">目前沒有重大新聞</p>
+      </div>
+
+      <div id="news-list" class="knowledge-list" aria-label="重大新聞列表"></div>
+      <div id="news-empty" class="empty-state news-empty" role="status">
+        <div class="empty-icon" aria-hidden="true">＋</div>
+        <h3>尚無立案的重大新聞</h3>
+        <p>在 LINE 推播的 7 分重大快訊卡片按「📝 立案處理」，就會自動建立立案紀錄；也可以在這裡手動新增。</p>
+        <button id="news-empty-add" class="primary-button" type="button">新增重大新聞</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="filter-dialog" class="sheet-dialog" aria-labelledby="filter-title">
+    <form method="dialog" class="dialog-surface">
+      <div class="dialog-header">
+        <h2 id="filter-title">篩選事件案例</h2>
+        <button class="icon-button" value="cancel" aria-label="關閉篩選">×</button>
+      </div>
+      <div class="field-group">
+        <label for="filter-year">事件年份</label>
+        <select id="filter-year"><option value="">全部年份</option></select>
+      </div>
+      <div class="field-group">
+        <label for="filter-site">廠別</label>
+        <select id="filter-site"><option value="">全部廠別</option></select>
+      </div>
+      <div class="field-group">
+        <label for="filter-type">事件類型</label>
+        <select id="filter-type"><option value="">全部類型</option></select>
+      </div>
+      <div class="dialog-actions">
+        <button id="dialog-reset" class="secondary-button" type="button">清除篩選</button>
+        <button id="apply-filters" class="primary-button" value="default">套用篩選</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="case-form-dialog" class="case-form-dialog" aria-labelledby="case-form-title">
+    <form id="case-form" class="case-form-surface" novalidate>
+      <div class="form-dialog-header">
+        <div>
+          <p class="eyebrow">完整收錄一筆事件經驗</p>
+          <h2 id="case-form-title">新增事件案例</h2>
+        </div>
+        <button id="close-case-form" class="icon-button" type="button" aria-label="關閉新增案例">×</button>
+      </div>
+
+      <div class="case-form-body">
+        <p class="required-note"><span aria-hidden="true">*</span> 為建立案例所需的基本資料，其餘欄位可後續補充。</p>
+        <input id="case-id" name="id" type="hidden">
+
+        <fieldset class="form-section">
+          <legend><span>01</span>事件基本資料</legend>
+          <div class="form-grid two-columns">
+            <div class="field-group">
+              <label for="event-date">事件日期 <span aria-hidden="true">*</span></label>
+              <input id="event-date" name="eventDate" type="date" required>
+              <span class="field-error" data-error-for="eventDate"></span>
+            </div>
+            <div class="field-group">
+              <label for="event-site">廠別 <span aria-hidden="true">*</span></label>
+              <input id="event-site" name="site" type="text" maxlength="100" placeholder="例如：和平廠" required>
+              <span class="field-error" data-error-for="site"></span>
+            </div>
+            <div class="field-group">
+              <label for="event-location">地點</label>
+              <input id="event-location" name="location" type="text" maxlength="150" placeholder="例如：花蓮縣秀林鄉">
+            </div>
+            <div class="field-group">
+              <label for="event-name">事件名稱 <span aria-hidden="true">*</span></label>
+              <input id="event-name" name="eventName" type="text" maxlength="180" placeholder="用一句話辨識這起事件" required>
+              <span class="field-error" data-error-for="eventName"></span>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-section">
+          <legend><span>02</span>事件背景與分類</legend>
+          <div class="field-group">
+            <label for="event-background">事件背景與經過 <span aria-hidden="true">*</span></label>
+            <textarea id="event-background" name="background" rows="6" maxlength="8000" placeholder="依時間順序說明背景、發生經過與重要轉折" required></textarea>
+            <span class="field-error" data-error-for="background"></span>
+          </div>
+          <fieldset class="type-checkboxes">
+            <legend>事件類型 <span aria-hidden="true">*</span><small>可複選</small></legend>
+            <div id="event-type-options" class="checkbox-grid"></div>
+            <span class="field-error" data-error-for="eventTypes"></span>
+          </fieldset>
+          <div class="field-group">
+            <label for="event-stakeholders">利害關係人</label>
+            <input id="event-stakeholders" name="stakeholders" type="text" maxlength="1000" placeholder="以逗號分隔，例如：員工、承包商、居民、主管機關、媒體">
+          </div>
+        </fieldset>
+
+        <fieldset class="form-section">
+          <legend><span>03</span>回應、處理與經驗</legend>
+          <div class="field-group">
+            <label for="external-concerns">外界主要關注議題或媒體提問</label>
+            <textarea id="external-concerns" name="externalConcerns" rows="5" maxlength="6000" placeholder="記錄外界關注重點、實際媒體提問及輿情疑慮"></textarea>
+          </div>
+          <div class="field-group">
+            <label for="external-responses">公司各階段對外回應</label>
+            <textarea id="external-responses" name="externalResponses" rows="7" maxlength="10000" placeholder="依時間順序記錄各階段的對外回應；可在同一欄內自行分段"></textarea>
+          </div>
+          <div class="field-group">
+            <label for="case-actions">實際採取的處理措施</label>
+            <textarea id="case-actions" name="actions" rows="5" maxlength="6000" placeholder="例如：停機、通報、調查、關懷、監測或設備改善"></textarea>
+          </div>
+          <div class="field-group">
+            <label for="case-result">後續結果</label>
+            <textarea id="case-result" name="result" rows="4" maxlength="6000" placeholder="記錄事件是否結案、營運恢復、調查結果及外界反應"></textarea>
+          </div>
+          <div class="field-group">
+            <label for="lessons-learned">Lesson Learned</label>
+            <textarea id="lessons-learned" name="lessonsLearned" rows="4" maxlength="6000" placeholder="這次事件留下哪些可供未來參考的經驗？"></textarea>
+          </div>
+          <div class="field-group">
+            <label for="would-do-differently">如果今天重新處理一次，哪些地方會做得不一樣</label>
+            <textarea id="would-do-differently" name="wouldDoDifferently" rows="4" maxlength="6000" placeholder="寫下具體可執行的改善方式"></textarea>
+          </div>
+          <div class="field-group">
+            <label for="case-attachments">相關附件、新聞稿、訪談紀錄及資料來源</label>
+            <textarea id="case-attachments" name="attachments" rows="5" maxlength="10000" placeholder="可直接填寫資料名稱、網址、檔案位置或其他來源說明；每筆資料換一行"></textarea>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="form-dialog-actions">
+        <button id="cancel-case-form" class="secondary-button" type="button">取消</button>
+        <button class="primary-button" type="submit">儲存事件案例</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="case-dialog" class="case-dialog" aria-labelledby="case-dialog-title">
+    <article class="case-surface">
+      <div class="dialog-header sticky-dialog-header">
+        <div>
+          <p class="eyebrow">事件案例完整紀錄</p>
+          <h2 id="case-dialog-title">案例詳情</h2>
+        </div>
+        <button id="close-case" class="icon-button" type="button" aria-label="關閉案例詳情">×</button>
+      </div>
+      <div id="case-detail" class="case-detail"></div>
+      <div class="case-detail-actions">
+        <button id="delete-case" class="danger-button" type="button">刪除案例</button>
+        <button id="edit-case" class="primary-button" type="button">編輯案例</button>
+      </div>
+    </article>
+  </dialog>
+
+  <dialog id="news-form-dialog" class="case-form-dialog" aria-labelledby="news-form-title">
+    <form id="news-form" class="case-form-surface" novalidate>
+      <div class="form-dialog-header news-form-header">
+        <div>
+          <p class="eyebrow">重大新聞立案</p>
+          <h2 id="news-form-title">新增重大新聞</h2>
+        </div>
+        <button id="close-news-form" class="icon-button" type="button" aria-label="關閉重大新聞表單">×</button>
+      </div>
+
+      <div class="case-form-body">
+        <p class="required-note"><span aria-hidden="true">*</span> 為立案必填，其餘欄位可後續補充。</p>
+        <input name="id" type="hidden">
+
+        <fieldset class="form-section">
+          <legend><span>01</span>新聞資訊</legend>
+          <div class="field-group">
+            <label for="news-title">新聞標題 <span aria-hidden="true">*</span></label>
+            <input id="news-title" name="title" type="text" maxlength="300" required>
+            <span class="field-error" data-news-error-for="title"></span>
+          </div>
+          <div class="form-grid two-columns">
+            <div class="field-group">
+              <label for="news-date">新聞日期</label>
+              <input id="news-date" name="date" type="text" maxlength="40" placeholder="例如：2026-12-08 10:30">
+            </div>
+            <div class="field-group">
+              <label for="news-source">新聞來源</label>
+              <input id="news-source" name="source" type="text" maxlength="100" placeholder="例如：中央社">
+            </div>
+            <div class="field-group">
+              <label for="news-score">評分</label>
+              <select id="news-score" name="score">
+                <option value="7">7 分（重大快訊）</option>
+                <option value="6">6 分</option>
+                <option value="5">5 分</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="news-link">新聞連結</label>
+              <input id="news-link" name="link" type="url" maxlength="2000" placeholder="https://">
+              <span class="field-error" data-news-error-for="link"></span>
+            </div>
+          </div>
+          <div class="field-group">
+            <label for="news-reason">評分依據</label>
+            <textarea id="news-reason" name="reason" rows="3" maxlength="2000"></textarea>
+          </div>
+          <div class="field-group">
+            <label for="news-summary">新聞摘要</label>
+            <textarea id="news-summary" name="summary" rows="4" maxlength="4000"></textarea>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-section">
+          <legend><span>02</span>立案資訊</legend>
+          <div class="form-grid two-columns">
+            <div class="field-group">
+              <label for="news-filer">立案人 <span aria-hidden="true">*</span></label>
+              <input id="news-filer" name="filer" type="text" maxlength="50" placeholder="填寫您的姓名" required>
+              <span class="field-error" data-news-error-for="filer"></span>
+            </div>
+            <div class="field-group">
+              <label for="news-owner">負責單位／承辦人</label>
+              <input id="news-owner" name="owner" type="text" maxlength="100" placeholder="例如：公關部 王小明">
+            </div>
+            <div class="field-group">
+              <label for="news-status">處理狀態</label>
+              <select id="news-status" name="status">
+                <option value="待處理">待處理</option>
+                <option value="處理中">處理中</option>
+                <option value="已結案">已結案</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-group">
+            <label id="news-note-label" for="news-note">立案說明</label>
+            <textarea id="news-note" name="note" rows="4" maxlength="4000" placeholder="例如：初步判斷、已通知的對象、下一步處理方式"></textarea>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="form-dialog-actions">
+        <button id="cancel-news-form" class="secondary-button" type="button">取消</button>
+        <button class="primary-button" type="submit">儲存立案</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="news-dialog" class="case-dialog" aria-labelledby="news-dialog-title">
+    <article class="case-surface">
+      <div class="dialog-header sticky-dialog-header">
+        <div>
+          <p class="eyebrow">重大新聞立案紀錄</p>
+          <h2 id="news-dialog-title">重大新聞</h2>
+        </div>
+        <button id="close-news" class="icon-button" type="button" aria-label="關閉重大新聞詳情">×</button>
+      </div>
+      <div id="news-detail" class="case-detail"></div>
+      <div class="case-detail-actions">
+        <button id="delete-news" class="danger-button" type="button">刪除</button>
+        <button id="edit-news" class="primary-button" type="button">編輯立案資料</button>
+      </div>
+    </article>
+  </dialog>
+
+  <dialog id="news-name-dialog" class="sheet-dialog" aria-labelledby="news-name-heading">
+    <form id="news-name-form" class="dialog-surface" novalidate>
+      <div class="dialog-header">
+        <h2 id="news-name-heading">重大新聞立案</h2>
+      </div>
+      <p class="news-name-target">即將立案：<strong id="news-name-news-title"></strong></p>
+      <div class="field-group">
+        <label for="news-name-input">您的姓名（只需填一次，之後這台裝置會自動帶入）</label>
+        <input id="news-name-input" type="text" maxlength="50" autocomplete="name" placeholder="例如：王小明">
+        <span id="news-name-error" class="field-error"></span>
+      </div>
+      <div class="dialog-actions">
+        <button id="news-name-cancel" class="secondary-button" type="button">取消</button>
+        <button class="primary-button" type="submit">確認立案</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script>"use strict";
+
+(function exposeKnowledge(root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  if (root) root.Knowledge = api;
+})(typeof globalThis !== "undefined" ? globalThis : this, function knowledgeFactory() {
+  const CASE_TYPES = Object.freeze([
+    "職安",
+    "環境",
+    "天然災害",
+    "地方關係",
+    "政策",
+    "司法",
+    "社群",
+    "其他",
+  ]);
+
+  function normalizeText(value) {
+    return String(value ?? "")
+      .replace(/\r/g, "")
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+
+  function normalizeList(value) {
+    const values = Array.isArray(value)
+      ? value
+      : normalizeText(value).split(/[,，、\n]/u);
+    return [...new Set(values.map(normalizeText).filter(Boolean))];
+  }
+
+  function normalizeResponses(value) {
+    if (!Array.isArray(value)) return normalizeText(value);
+    return value
+      .map((item) => {
+        const heading = [item.date, item.stage, item.channel].map(normalizeText).filter(Boolean).join("｜");
+        const content = normalizeText(item.content);
+        return [heading, content].filter(Boolean).join("\n");
+      })
+      .filter(Boolean)
+      .join("\n\n");
+  }
+
+  function normalizeAttachments(value) {
+    if (!Array.isArray(value)) return normalizeText(value);
+    return value
+      .map((item) => [item.name, item.kind, item.url, item.notes].map(normalizeText).filter(Boolean).join("｜"))
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  function createCase(input = {}, options = {}) {
+    const now = options.now || new Date();
+    const timestamp = now.toISOString();
+    const id = normalizeText(input.id) || `CASE-${now.getTime().toString(36).toUpperCase()}`;
+    const eventDate = normalizeText(input.eventDate);
+    return {
+      id,
+      eventDate,
+      year: eventDate.slice(0, 4),
+      location: normalizeText(input.location),
+      site: normalizeText(input.site),
+      eventName: normalizeText(input.eventName),
+      background: normalizeText(input.background),
+      eventTypes: normalizeList(input.eventTypes).filter((type) => CASE_TYPES.includes(type)),
+      stakeholders: normalizeList(input.stakeholders),
+      externalConcerns: normalizeText(input.externalConcerns),
+      externalResponses: normalizeResponses(input.externalResponses),
+      actions: normalizeText(input.actions),
+      result: normalizeText(input.result),
+      lessonsLearned: normalizeText(input.lessonsLearned),
+      wouldDoDifferently: normalizeText(input.wouldDoDifferently),
+      attachments: normalizeAttachments(input.attachments),
+      createdAt: normalizeText(input.createdAt) || timestamp,
+      updatedAt: timestamp,
+    };
+  }
+
+  function mergeCases(bundledCases = [], localCases = []) {
+    const localIds = new Set(localCases.map((item) => normalizeText(item.id)).filter(Boolean));
+    return [
+      ...localCases,
+      ...bundledCases.filter((item) => !localIds.has(normalizeText(item.id))),
+    ];
+  }
+
+  function validateCase(input = {}) {
+    const errors = {};
+    if (!normalizeText(input.eventDate)) errors.eventDate = "請填寫事件日期";
+    if (!normalizeText(input.site)) errors.site = "請填寫廠別";
+    if (!normalizeText(input.eventName)) errors.eventName = "請填寫事件名稱";
+    if (!normalizeText(input.background)) errors.background = "請填寫事件背景與經過";
+    if (normalizeList(input.eventTypes).length === 0) errors.eventTypes = "請至少選擇一個事件類型";
+    return errors;
+  }
+
+  function filterCases(cases, filters = {}) {
+    const query = normalizeText(filters.query).toLocaleLowerCase("zh-Hant");
+    return cases.filter((item) => {
+      const searchable = [
+        item.eventName,
+        item.location,
+        item.site,
+        item.background,
+        item.externalConcerns,
+        item.actions,
+        item.result,
+        item.lessonsLearned,
+        item.wouldDoDifferently,
+        ...(item.eventTypes || []),
+        ...(item.stakeholders || []),
+        item.externalResponses,
+        item.attachments,
+      ].join(" ").toLocaleLowerCase("zh-Hant");
+
+      return (!query || searchable.includes(query))
+        && (!filters.year || item.year === filters.year)
+        && (!filters.site || item.site === filters.site)
+        && (!filters.type || item.eventTypes.includes(filters.type));
+    });
+  }
+
+  function summarizeCase(item, limit = 110) {
+    const text = normalizeText(item.background);
+    return text.length > limit ? `${text.slice(0, limit).trim()}…` : text;
+  }
+
+  return {
+    CASE_TYPES,
+    createCase,
+    filterCases,
+    mergeCases,
+    normalizeList,
+    normalizeText,
+    summarizeCase,
+    validateCase,
+  };
+});
+</script>
+<script src="cases-data.js"></script>
+<script>
+(() => {
+  // 案例資料改由 cases-data.js 提供（公開版為空、內網版為完整資料）
+  let records = Array.isArray(globalThis.KNOWLEDGE_CASE_RECORDS) ? globalThis.KNOWLEDGE_CASE_RECORDS : [];
+  const clone = value => JSON.parse(JSON.stringify(value));
+  globalThis.KnowledgeApi = {
+    async listCases() { return clone(records); },
+    async createCase(input) {
+      const item = Knowledge.createCase({...input, id: 'DEMO-' + Date.now() + '-' + Math.random().toString(36).slice(2)});
+      records.unshift(item); return clone(item);
+    },
+    async updateCase(id, input) {
+      const previous = records.find(item => item.id === id);
+      if (!previous) throw new Error('找不到事件');
+      const item = Knowledge.createCase({...previous, ...input, id});
+      records = records.map(entry => entry.id === id ? item : entry);
+      return clone(item);
+    },
+    async deleteCase(id) { records = records.filter(item => item.id !== id); }
+  };
+})();</script>
+<script>"use strict";
+
+(function startKnowledgePage() {
+  const logic = globalThis.Knowledge;
+  const api = globalThis.KnowledgeApi;
+  const pageSize = 10;
+  const state = {
+    cases: [],
+    query: "",
+    year: "",
+    site: "",
+    type: "",
+    visibleCount: pageSize,
+    activeCaseId: "",
+    formDirty: false,
+  };
+  const elements = {
+    totalCount: document.querySelector("#total-count"),
+    search: document.querySelector("#knowledge-search"),
+    clearSearch: document.querySelector("#clear-search"),
+    filterDialog: document.querySelector("#filter-dialog"),
+    filterYear: document.querySelector("#filter-year"),
+    filterSite: document.querySelector("#filter-site"),
+    filterType: document.querySelector("#filter-type"),
+    filterCount: document.querySelector("#filter-count"),
+    resetFilters: document.querySelector("#reset-filters"),
+    resultStatus: document.querySelector("#result-status"),
+    knowledgeList: document.querySelector("#knowledge-list"),
+    emptyState: document.querySelector("#empty-state"),
+    loadMore: document.querySelector("#load-more"),
+    formDialog: document.querySelector("#case-form-dialog"),
+    form: document.querySelector("#case-form"),
+    formTitle: document.querySelector("#case-form-title"),
+    caseId: document.querySelector("#case-id"),
+    typeOptions: document.querySelector("#event-type-options"),
+    caseDialog: document.querySelector("#case-dialog"),
+    caseTitle: document.querySelector("#case-dialog-title"),
+    caseDetail: document.querySelector("#case-detail"),
+    toast: document.querySelector("#toast"),
+  };
+
+  function createElement(tagName, options = {}) {
+    const node = document.createElement(tagName);
+    if (options.className) node.className = options.className;
+    if (options.text !== undefined) node.textContent = options.text;
+    if (options.attributes) {
+      Object.entries(options.attributes).forEach(([name, value]) => node.setAttribute(name, value));
+    }
+    return node;
+  }
+
+  function showToast(message) {
+    elements.toast.textContent = message;
+    elements.toast.hidden = false;
+    window.clearTimeout(showToast.timer);
+    showToast.timer = window.setTimeout(() => { elements.toast.hidden = true; }, 2000);
+  }
+
+  function activeFilterCount() {
+    return [state.year, state.site, state.type].filter(Boolean).length;
+  }
+
+  function uniqueValues(key) {
+    return [...new Set(state.cases.map((item) => item[key]).filter(Boolean))]
+      .sort((a, b) => b.localeCompare(a, "zh-Hant"));
+  }
+
+  function replaceSelectOptions(select, values, firstLabel) {
+    const options = [
+      createElement("option", { text: firstLabel, attributes: { value: "" } }),
+      ...values.map((value) => createElement("option", { text: value, attributes: { value } })),
+    ];
+    select.replaceChildren(...options);
+  }
+
+  function refreshFilterOptions() {
+    const selected = {
+      year: state.year,
+      site: state.site,
+      type: state.type,
+    };
+    replaceSelectOptions(elements.filterYear, uniqueValues("year"), "全部年份");
+    replaceSelectOptions(elements.filterSite, uniqueValues("site").sort((a, b) => a.localeCompare(b, "zh-Hant")), "全部廠別");
+    replaceSelectOptions(elements.filterType, logic.CASE_TYPES, "全部類型");
+    elements.filterYear.value = selected.year;
+    elements.filterSite.value = selected.site;
+    elements.filterType.value = selected.type;
+  }
+
+  function appendTag(container, text) {
+    container.append(createElement("span", { className: "tag", text }));
+  }
+
+  function buildCard(item) {
+    const article = createElement("article", {
+      className: "knowledge-card case-knowledge-card",
+      attributes: { "aria-labelledby": `card-title-${item.id}` },
+    });
+    const body = createElement("div", { className: "card-body" });
+    const meta = createElement("div", { className: "card-meta" });
+    meta.append(
+      createElement("span", { className: "case-id", text: item.site || "未填廠別" }),
+      createElement("time", { text: item.eventDate || "日期未填", attributes: { datetime: item.eventDate || "" } }),
+    );
+    const title = createElement("h3", { text: item.eventName, attributes: { id: `card-title-${item.id}` } });
+    const tags = createElement("div", { className: "card-tags" });
+    item.eventTypes.forEach((type) => appendTag(tags, type));
+    body.append(
+      meta,
+      title,
+      tags,
+      createElement("p", { className: "card-summary", text: logic.summarizeCase(item) || "尚未填寫事件背景與經過。" }),
+    );
+
+    const footer = createElement("div", { className: "card-footer" });
+    const factCount = [
+      item.externalConcerns,
+      item.actions,
+      item.result,
+      item.lessonsLearned,
+      item.wouldDoDifferently,
+    ].filter(Boolean).length;
+    footer.append(
+      createElement("span", { className: "case-completeness", text: `已補充 ${factCount + 4} 項內容` }),
+      createElement("button", {
+        className: "case-link",
+        text: "查看完整案例",
+        attributes: { type: "button", "data-case-id": item.id, "aria-label": `查看案例：${item.eventName}` },
+      }),
+    );
+    article.append(body, footer);
+    return article;
+  }
+
+  function renderCases() {
+    const matches = logic.filterCases(state.cases, state)
+      .sort((a, b) => b.eventDate.localeCompare(a.eventDate));
+    const visible = matches.slice(0, state.visibleCount);
+    elements.knowledgeList.replaceChildren(...visible.map(buildCard));
+    elements.totalCount.textContent = String(state.cases.length);
+    elements.resultStatus.textContent = matches.length
+      ? `找到 ${matches.length} 筆案例，目前顯示 ${visible.length} 筆`
+      : "目前沒有符合條件的案例";
+    elements.emptyState.hidden = matches.length !== 0;
+    elements.loadMore.hidden = visible.length >= matches.length;
+    elements.resetFilters.hidden = !(state.query || activeFilterCount());
+    elements.clearSearch.hidden = !state.query;
+    const count = activeFilterCount();
+    elements.filterCount.textContent = String(count);
+    elements.filterCount.hidden = count === 0;
+  }
+
+  function resetFilters() {
+    Object.assign(state, { query: "", year: "", site: "", type: "", visibleCount: pageSize });
+    elements.search.value = "";
+    refreshFilterOptions();
+    renderCases();
+  }
+
+  function renderTypeOptions() {
+    const options = logic.CASE_TYPES.map((type, index) => {
+      const label = createElement("label", { className: "checkbox-option" });
+      const input = createElement("input", {
+        attributes: { type: "checkbox", name: "eventTypes", value: type, id: `case-type-${index}` },
+      });
+      label.append(input, createElement("span", { text: type }));
+      return label;
+    });
+    elements.typeOptions.replaceChildren(...options);
+  }
+
+  function resetForm() {
+    elements.form.reset();
+    elements.caseId.value = "";
+    document.querySelectorAll("[data-error-for]").forEach((node) => { node.textContent = ""; });
+    state.formDirty = false;
+  }
+
+  function fillForm(item) {
+    elements.caseId.value = item.id;
+    [
+      "eventDate",
+      "location",
+      "site",
+      "eventName",
+      "background",
+      "stakeholders",
+      "externalConcerns",
+      "externalResponses",
+      "actions",
+      "result",
+      "lessonsLearned",
+      "wouldDoDifferently",
+      "attachments",
+    ].forEach((name) => {
+      const control = elements.form.elements.namedItem(name);
+      const value = ["stakeholders"].includes(name) ? item[name].join("、") : item[name];
+      if (control) control.value = value || "";
+    });
+    elements.form.querySelectorAll('[name="eventTypes"]').forEach((input) => {
+      input.checked = item.eventTypes.includes(input.value);
+    });
+    state.formDirty = false;
+  }
+
+  function openForm(item = null) {
+    resetForm();
+    if (item) fillForm(item);
+    elements.formTitle.textContent = item ? "編輯事件案例" : "新增事件案例";
+    elements.formDialog.showModal();
+    document.querySelector("#event-date").focus();
+  }
+
+  function closeForm(force = false) {
+    if (!force && state.formDirty && !window.confirm("尚未儲存的內容會遺失，確定要關閉嗎？")) return;
+    elements.formDialog.close();
+    state.formDirty = false;
+  }
+
+  function readForm() {
+    return {
+      id: elements.caseId.value,
+      eventDate: elements.form.elements.namedItem("eventDate").value,
+      location: elements.form.elements.namedItem("location").value,
+      site: elements.form.elements.namedItem("site").value,
+      eventName: elements.form.elements.namedItem("eventName").value,
+      background: elements.form.elements.namedItem("background").value,
+      eventTypes: [...elements.form.querySelectorAll('[name="eventTypes"]:checked')].map((input) => input.value),
+      stakeholders: elements.form.elements.namedItem("stakeholders").value,
+      externalConcerns: elements.form.elements.namedItem("externalConcerns").value,
+      externalResponses: elements.form.elements.namedItem("externalResponses").value,
+      actions: elements.form.elements.namedItem("actions").value,
+      result: elements.form.elements.namedItem("result").value,
+      lessonsLearned: elements.form.elements.namedItem("lessonsLearned").value,
+      wouldDoDifferently: elements.form.elements.namedItem("wouldDoDifferently").value,
+      attachments: elements.form.elements.namedItem("attachments").value,
+    };
+  }
+
+  function showErrors(errors) {
+    document.querySelectorAll("[data-error-for]").forEach((node) => {
+      node.textContent = errors[node.dataset.errorFor] || "";
+    });
+    const firstKey = Object.keys(errors)[0];
+    const firstError = firstKey ? document.querySelector(`[data-error-for="${firstKey}"]`) : null;
+    firstError?.closest(".field-group, fieldset")?.querySelector("input, textarea")?.focus();
+  }
+
+  async function saveCase(event) {
+    event.preventDefault();
+    const input = readForm();
+    const errors = logic.validateCase(input);
+    showErrors(errors);
+    if (Object.keys(errors).length) {
+      showToast("請先完成標示的必填欄位");
+      return;
+    }
+
+    const existing = state.cases.find((item) => item.id === input.id);
+    let saved;
+    try {
+      saved = existing
+        ? await api.updateCase(existing.id, input)
+        : await api.createCase(input);
+    } catch (error) {
+      showToast(`儲存失敗：${error.message}`);
+      return;
+    }
+    const index = state.cases.findIndex((item) => item.id === saved.id);
+    if (index >= 0) state.cases[index] = saved;
+    else state.cases.unshift(saved);
+
+    state.formDirty = false;
+    elements.formDialog.close();
+    refreshFilterOptions();
+    renderCases();
+    showToast(existing ? "事件案例已更新" : "事件案例已儲存");
+  }
+
+  function detailSection(title, text) {
+    const section = createElement("section", { className: "detail-section" });
+    section.append(
+      createElement("h3", { text: title }),
+      createElement("p", { text: text || "尚未補充" }),
+    );
+    return section;
+  }
+
+  function detailRow(term, description) {
+    return [
+      createElement("dt", { text: term }),
+      createElement("dd", { text: description || "尚未補充" }),
+    ];
+  }
+
+  function openCase(caseId, updateHash = true) {
+    const item = state.cases.find((entry) => entry.id === caseId);
+    if (!item) return;
+    state.activeCaseId = item.id;
+    elements.caseTitle.textContent = item.eventName;
+    const summary = createElement("section", { className: "case-summary-panel" });
+    const details = createElement("dl", { className: "detail-grid" });
+    details.append(
+      ...detailRow("事件日期", item.eventDate),
+      ...detailRow("地點", item.location),
+      ...detailRow("廠別", item.site),
+      ...detailRow("事件類型", item.eventTypes.join("、")),
+      ...detailRow("利害關係人", item.stakeholders.join("、")),
+    );
+    summary.append(details);
+    elements.caseDetail.replaceChildren(
+      summary,
+      detailSection("事件背景與經過", item.background),
+      detailSection("外界主要關注議題或媒體提問", item.externalConcerns),
+      detailSection("公司各階段對外回應", item.externalResponses),
+      detailSection("實際採取的處理措施", item.actions),
+      detailSection("後續結果", item.result),
+      detailSection("Lesson Learned", item.lessonsLearned),
+      detailSection("如果今天重新處理一次，哪些地方會做得不一樣", item.wouldDoDifferently),
+      detailSection("相關附件、新聞稿、訪談紀錄及資料來源", item.attachments),
+    );
+    elements.caseDialog.showModal();
+    if (updateHash) {
+      try { history.replaceState(null, "", `#case-${item.id}`); } catch { /* file preview may block history */ }
+    }
+  }
+
+  function closeCase() {
+    elements.caseDialog.close();
+    state.activeCaseId = "";
+    try { history.replaceState(null, "", `${location.pathname}${location.search}`); } catch { /* file preview may block history */ }
+  }
+
+  async function deleteActiveCase() {
+    const item = state.cases.find((entry) => entry.id === state.activeCaseId);
+    if (!item || !window.confirm(`確定要刪除「${item.eventName}」嗎？此動作無法復原。`)) return;
+    try {
+      await api.deleteCase(item.id);
+    } catch (error) {
+      showToast(`刪除失敗：${error.message}`);
+      return;
+    }
+    state.cases = state.cases.filter((entry) => entry.id !== item.id);
+    closeCase();
+    refreshFilterOptions();
+    renderCases();
+    showToast("事件案例已刪除");
+  }
+
+  elements.search.addEventListener("input", () => {
+    state.query = elements.search.value;
+    state.visibleCount = pageSize;
+    renderCases();
+  });
+  elements.clearSearch.addEventListener("click", () => {
+    state.query = "";
+    elements.search.value = "";
+    elements.search.focus();
+    renderCases();
+  });
+  document.querySelector("#open-filters").addEventListener("click", () => elements.filterDialog.showModal());
+  document.querySelector("#apply-filters").addEventListener("click", (event) => {
+    event.preventDefault();
+    state.year = elements.filterYear.value;
+    state.site = elements.filterSite.value;
+    state.type = elements.filterType.value;
+    state.visibleCount = pageSize;
+    elements.filterDialog.close();
+    renderCases();
+  });
+  document.querySelector("#dialog-reset").addEventListener("click", () => {
+    elements.filterYear.value = "";
+    elements.filterSite.value = "";
+    elements.filterType.value = "";
+  });
+  elements.resetFilters.addEventListener("click", resetFilters);
+  elements.loadMore.addEventListener("click", () => {
+    state.visibleCount += pageSize;
+    renderCases();
+  });
+  elements.knowledgeList.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-case-id]");
+    if (button) openCase(button.dataset.caseId);
+  });
+
+  document.querySelector("#open-case-form").addEventListener("click", () => openForm());
+  document.querySelector("#empty-add-case").addEventListener("click", () => openForm());
+  document.querySelector("#close-case-form").addEventListener("click", () => closeForm());
+  document.querySelector("#cancel-case-form").addEventListener("click", () => closeForm());
+  elements.form.addEventListener("input", () => { state.formDirty = true; });
+  elements.form.addEventListener("change", () => { state.formDirty = true; });
+  elements.form.addEventListener("submit", saveCase);
+
+  document.querySelector("#close-case").addEventListener("click", closeCase);
+  document.querySelector("#delete-case").addEventListener("click", deleteActiveCase);
+  document.querySelector("#edit-case").addEventListener("click", () => {
+    const item = state.cases.find((entry) => entry.id === state.activeCaseId);
+    if (!item) return;
+    closeCase();
+    openForm(item);
+  });
+  elements.caseDialog.addEventListener("click", (event) => {
+    if (event.target === elements.caseDialog) closeCase();
+  });
+  globalThis.addEventListener("knowledge:open-case", (event) => {
+    const caseId = event.detail?.caseId;
+    if (caseId) openCase(caseId);
+  });
+
+  async function initialize() {
+    renderTypeOptions();
+    elements.resultStatus.textContent = "正在載入事件案例…";
+    try {
+      state.cases = await api.listCases();
+      refreshFilterOptions();
+      renderCases();
+      const caseMatch = location.hash.match(/^#case-(.+)$/);
+      if (caseMatch) openCase(caseMatch[1], false);
+    } catch (error) {
+      elements.resultStatus.textContent = "無法連線至知識庫伺服器";
+      showToast(`載入失敗：${error.message}`);
+    }
+  }
+
+  initialize();
+})();
+</script>
+<script>
+"use strict";
+/* ===== 重大新聞區塊（新增；與事件案例的程式互不相干） =====
+ * LINE 卡片的「立案處理」按鈕可開啟：index.html?title=…&link=…&date=…&source=…&score=…&reason=…
+ * 頁面會自動切到「重大新聞」並直接建立一筆「待處理」紀錄（點擊即立案，不經過表單）；
+ * 立案人取這台裝置上次填的姓名，第一次使用才詢問；同一連結已立案時改為開啟原紀錄。
+ * 目前資料存在瀏覽器 localStorage；正式版只要把 NewsStore 換成呼叫後端即可。
+ */
+(function startMajorNewsBlock() {
+  const STORAGE_KEY = "tcc-major-news-demo-v1";
+  const USER_KEY = "tcc-major-news-demo-user";
+  const STATUSES = ["待處理", "處理中", "已結案"];
+  const STATUS_CLASS = { "待處理": "pending", "處理中": "active", "已結案": "closed" };
+  const $ = (selector) => document.querySelector(selector);
+
+  const NewsStore = {
+    memoryOnly: false,
+    load() {
+      try {
+        const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        return Array.isArray(data) ? data : [];
+      } catch {
+        this.memoryOnly = true;
+        return [];
+      }
+    },
+    save(items) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+        return true;
+      } catch {
+        this.memoryOnly = true;
+        return false;
+      }
+    },
+    lastUser() {
+      try { return localStorage.getItem(USER_KEY) || ""; } catch { return ""; }
+    },
+    rememberUser(name) {
+      try { if (name) localStorage.setItem(USER_KEY, name); } catch { /* 無法儲存時略過 */ }
+    },
+  };
+
+  const el = {
+    tabCases: $("#tab-cases"),
+    tabNews: $("#tab-news"),
+    caseBlock: $("#case-block"),
+    newsBlock: $("#news-block"),
+    caseCount: $("#case-header-count"),
+    newsCount: $("#news-header-count"),
+    newsTotal: $("#news-total-count"),
+    tabBadge: $("#news-tab-badge"),
+    list: $("#news-list"),
+    empty: $("#news-empty"),
+    resultStatus: $("#news-result-status"),
+    search: $("#news-search"),
+    filters: $("#news-status-filters"),
+    formDialog: $("#news-form-dialog"),
+    form: $("#news-form"),
+    formTitle: $("#news-form-title"),
+    noteLabel: $("#news-note-label"),
+    detailDialog: $("#news-dialog"),
+    detailTitle: $("#news-dialog-title"),
+    detail: $("#news-detail"),
+    toast: $("#toast"),
+  };
+
+  const state = { items: NewsStore.load(), query: "", status: "", activeId: "", dirty: false };
+
+  function make(tagName, options = {}) {
+    const node = document.createElement(tagName);
+    if (options.className) node.className = options.className;
+    if (options.text !== undefined) node.textContent = options.text;
+    Object.entries(options.attributes || {}).forEach(([name, value]) => node.setAttribute(name, value));
+    return node;
+  }
+
+  function toast(message) {
+    el.toast.textContent = message;
+    el.toast.hidden = false;
+    window.clearTimeout(toast.timer);
+    toast.timer = window.setTimeout(() => { el.toast.hidden = true; }, 2400);
+  }
+
+  function formatTime(iso) {
+    if (!iso) return "";
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return iso;
+    return date.toLocaleString("zh-TW", {
+      timeZone: "Asia/Taipei", hour12: false,
+      year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    });
+  }
+
+  function safeUrl(value) {
+    return /^https?:\/\//i.test(value || "") ? value : "";
+  }
+
+  function persist() {
+    if (!NewsStore.save(state.items)) toast("此瀏覽器無法保存紀錄，重新整理後會消失");
+  }
+
+  // ── 分頁切換 ─────────────────────────────────────────
+  function showBlock(name, updateHash = true) {
+    const isNews = name === "news";
+    el.newsBlock.hidden = !isNews;
+    el.caseBlock.hidden = isNews;
+    el.newsCount.hidden = !isNews;
+    el.caseCount.hidden = isNews;
+    el.tabNews.setAttribute("aria-selected", String(isNews));
+    el.tabCases.setAttribute("aria-selected", String(!isNews));
+    el.tabNews.tabIndex = isNews ? 0 : -1;
+    el.tabCases.tabIndex = isNews ? -1 : 0;
+    if (updateHash) {
+      try {
+        history.replaceState(null, "", `${location.pathname}${location.search}${isNews ? "#news" : ""}`);
+      } catch { /* 本機檔案預覽可能不允許 */ }
+    }
+  }
+
+  el.tabCases.addEventListener("click", () => showBlock("cases"));
+  el.tabNews.addEventListener("click", () => showBlock("news"));
+  [el.tabCases, el.tabNews].forEach((tab) => tab.addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const target = tab === el.tabCases ? el.tabNews : el.tabCases;
+    showBlock(target === el.tabNews ? "news" : "cases");
+    target.focus();
+  }));
+
+  // ── 列表 ─────────────────────────────────────────────
+  function matches(item) {
+    if (state.status && item.status !== state.status) return false;
+    const query = state.query.trim().toLowerCase();
+    if (!query) return true;
+    return [item.title, item.source, item.reason, item.summary, item.filer, item.owner,
+      ...(item.logs || []).map((log) => `${log.by} ${log.text}`)]
+      .join("\n").toLowerCase().includes(query);
+  }
+
+  function buildCard(item) {
+    const statusClass = STATUS_CLASS[item.status] || "pending";
+    const article = make("article", {
+      className: `knowledge-card news-card is-${statusClass}`,
+      attributes: { "aria-labelledby": `news-card-${item.id}` },
+    });
+    const body = make("div", { className: "card-body" });
+    const meta = make("div", { className: "card-meta" });
+    meta.append(
+      make("span", { className: "case-id", text: item.source || "來源未填" }),
+      make("span", { text: item.date || "日期未填" }),
+    );
+    const tags = make("div", { className: "card-tags" });
+    tags.append(
+      make("span", { className: `tag news-status-${statusClass}`, text: item.status }),
+      make("span", { className: "tag news-score", text: `${item.score || "7"} 分` }),
+    );
+    if (item.owner) tags.append(make("span", { className: "tag", text: `承辦：${item.owner}` }));
+    body.append(
+      meta,
+      make("h3", { text: item.title, attributes: { id: `news-card-${item.id}` } }),
+      tags,
+      make("p", { className: "card-summary", text: item.reason || item.summary || "尚未填寫評分依據或摘要。" }),
+    );
+    const footer = make("div", { className: "card-footer" });
+    footer.append(
+      make("span", { className: "case-completeness", text: `${formatTime(item.createdAt)} 由 ${item.filer} 立案・${(item.logs || []).length} 筆紀錄` }),
+      make("button", {
+        className: "case-link",
+        text: "查看與處理",
+        attributes: { type: "button", "data-news-id": item.id, "aria-label": `查看與處理：${item.title}` },
+      }),
+    );
+    article.append(body, footer);
+    return article;
+  }
+
+  function renderFilters() {
+    const counts = Object.fromEntries(STATUSES.map((s) => [s, state.items.filter((i) => i.status === s).length]));
+    const options = [["", `全部 ${state.items.length}`], ...STATUSES.map((s) => [s, `${s} ${counts[s]}`])];
+    el.filters.replaceChildren(...options.map(([value, label]) => make("button", {
+      className: "status-chip",
+      text: label,
+      attributes: { type: "button", "data-status": value, "aria-pressed": String(state.status === value) },
+    })));
+  }
+
+  function render() {
+    const visible = state.items.filter(matches).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    el.list.replaceChildren(...visible.map(buildCard));
+    el.newsTotal.textContent = String(state.items.length);
+    const open = state.items.filter((i) => i.status !== "已結案").length;
+    el.tabBadge.textContent = String(open);
+    el.tabBadge.hidden = open === 0;
+    el.tabBadge.setAttribute("aria-label", `${open} 則未結案`);
+    el.empty.hidden = state.items.length !== 0;
+    el.resultStatus.textContent = state.items.length === 0
+      ? "目前沒有重大新聞"
+      : visible.length ? `共 ${visible.length} 則` : "沒有符合條件的重大新聞";
+    renderFilters();
+  }
+
+  el.search.addEventListener("input", () => { state.query = el.search.value; render(); });
+  el.filters.addEventListener("click", (event) => {
+    const chip = event.target.closest("[data-status]");
+    if (!chip) return;
+    state.status = chip.dataset.status;
+    render();
+  });
+  el.list.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-news-id]");
+    if (button) openDetail(button.dataset.newsId);
+  });
+
+  // ── 立案表單 ─────────────────────────────────────────
+  const FIELDS = ["id", "title", "date", "source", "link", "score", "reason", "summary", "filer", "owner", "status", "note"];
+
+  function setField(name, value) {
+    const control = el.form.elements.namedItem(name);
+    if (control) control.value = value ?? "";
+  }
+
+  function openForm(item = null, prefill = null) {
+    el.form.reset();
+    el.form.querySelectorAll("[data-news-error-for]").forEach((node) => { node.textContent = ""; });
+    const source = item || prefill || {};
+    FIELDS.forEach((name) => setField(name, source[name]));
+    if (!source.score) setField("score", "7");
+    if (!source.status) setField("status", "待處理");
+    if (!item) setField("filer", NewsStore.lastUser());
+    setField("note", "");
+    el.formTitle.textContent = item ? "編輯立案資料" : (prefill ? "重大新聞立案" : "新增重大新聞");
+    el.noteLabel.textContent = item ? "補充處理紀錄（選填）" : "立案說明";
+    state.dirty = false;
+    el.formDialog.showModal();
+    const focusTarget = item || prefill ? (el.form.elements.namedItem("filer").value ? "note" : "filer") : "title";
+    el.form.elements.namedItem(focusTarget).focus();
+  }
+
+  function closeForm(force = false) {
+    if (!force && state.dirty && !window.confirm("尚未儲存，確定要離開嗎？")) return;
+    state.dirty = false;
+    el.formDialog.close();
+  }
+
+  function readForm() {
+    const data = {};
+    FIELDS.forEach((name) => { data[name] = String(el.form.elements.namedItem(name)?.value ?? "").trim(); });
+    return data;
+  }
+
+  function validate(data) {
+    const errors = {};
+    if (!data.title) errors.title = "請填寫新聞標題";
+    if (!data.filer) errors.filer = "請填寫立案人";
+    if (data.link && !safeUrl(data.link)) errors.link = "連結需以 http:// 或 https:// 開頭";
+    el.form.querySelectorAll("[data-news-error-for]").forEach((node) => {
+      node.textContent = errors[node.dataset.newsErrorFor] || "";
+    });
+    return Object.keys(errors);
+  }
+
+  function createItem(fields, logText) {
+    const now = new Date().toISOString();
+    const item = {
+      ...fields,
+      id: `NEWS-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      createdAt: now,
+      updatedAt: now,
+      logs: [{ at: now, by: fields.filer, text: logText }],
+    };
+    NewsStore.rememberUser(fields.filer);
+    state.items.unshift(item);
+    return item;
+  }
+
+  function saveForm(event) {
+    event.preventDefault();
+    const data = readForm();
+    const errors = validate(data);
+    if (errors.length) {
+      el.form.elements.namedItem(errors[0]).focus();
+      return;
+    }
+    const now = new Date().toISOString();
+    const { note, id, ...fields } = data;
+    let item = id && state.items.find((entry) => entry.id === id);
+    if (item) {
+      const logs = item.logs || [];
+      if (item.status !== fields.status) logs.push({ at: now, by: fields.filer, text: `狀態：${item.status} → ${fields.status}` });
+      if (note) logs.push({ at: now, by: fields.filer, text: note });
+      Object.assign(item, fields, { logs, updatedAt: now });
+    } else {
+      item = createItem(fields, note ? `立案：${note}` : "立案");
+    }
+    persist();
+    closeForm(true);
+    render();
+    toast(id ? "立案資料已更新" : "已完成立案");
+    openDetail(item.id);
+  }
+
+  el.form.addEventListener("input", () => { state.dirty = true; });
+  el.form.addEventListener("submit", saveForm);
+  el.formDialog.addEventListener("cancel", (event) => { event.preventDefault(); closeForm(); });
+  $("#close-news-form").addEventListener("click", () => closeForm());
+  $("#cancel-news-form").addEventListener("click", () => closeForm());
+  $("#open-news-form").addEventListener("click", () => openForm());
+  $("#news-empty-add").addEventListener("click", () => openForm());
+
+  // ── 詳情與處理紀錄 ───────────────────────────────────
+  function section(title, ...children) {
+    const node = make("section", { className: "detail-section" });
+    node.append(make("h3", { text: title }), ...children);
+    return node;
+  }
+
+  function row(term, description) {
+    return [make("dt", { text: term }), make("dd", { text: description || "尚未補充" })];
+  }
+
+  function field(labelText, control) {
+    const group = make("div", { className: "field-group" });
+    const id = `news-append-${control.name}`;
+    control.id = id;
+    group.append(make("label", { text: labelText, attributes: { for: id } }), control);
+    return group;
+  }
+
+  function openDetail(id) {
+    const item = state.items.find((entry) => entry.id === id);
+    if (!item) return;
+    state.activeId = id;
+    el.detailTitle.textContent = item.title;
+
+    const summary = make("section", { className: "case-summary-panel" });
+    const grid = make("dl", { className: "detail-grid" });
+    grid.append(
+      ...row("處理狀態", item.status),
+      ...row("評分", `${item.score || "7"} 分`),
+      ...row("新聞日期", item.date),
+      ...row("新聞來源", item.source),
+      ...row("立案人", item.filer),
+      ...row("負責單位／承辦人", item.owner),
+      ...row("立案時間", formatTime(item.createdAt)),
+      ...row("最後更新", formatTime(item.updatedAt)),
+    );
+    summary.append(grid);
+
+    const url = safeUrl(item.link);
+    const linkNode = url
+      ? make("a", { className: "news-link", text: "開啟新聞原文 ↗", attributes: { href: url, target: "_blank", rel: "noopener noreferrer" } })
+      : make("p", { text: "尚未提供連結" });
+
+    const logList = make("ol", { className: "news-log" });
+    (item.logs || []).forEach((log) => {
+      const li = make("li");
+      li.append(
+        make("span", { className: "log-meta", text: `${formatTime(log.at)}・${log.by || "未具名"}` }),
+        make("p", { text: log.text }),
+      );
+      logList.append(li);
+    });
+
+    const append = make("form", { className: "news-append", attributes: { novalidate: "" } });
+    const text = make("textarea", { attributes: { name: "text", rows: "3", maxlength: "4000", placeholder: "例如：已聯繫記者說明、已回報主管、對外聲明已發布" } });
+    const by = make("input", { attributes: { name: "by", type: "text", maxlength: "50", placeholder: "填寫您的姓名" } });
+    by.value = NewsStore.lastUser();
+    const status = make("select", { attributes: { name: "status" } });
+    STATUSES.forEach((s) => status.append(make("option", { text: s, attributes: { value: s } })));
+    status.value = item.status;
+    const rowBox = make("div", { className: "news-append-row" });
+    rowBox.append(field("記錄人", by), field("處理狀態", status));
+    append.append(
+      field("新增處理紀錄", text),
+      rowBox,
+      make("button", { className: "primary-button", text: "儲存紀錄", attributes: { type: "submit" } }),
+    );
+    append.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const note = text.value.trim();
+      const who = by.value.trim();
+      const statusChanged = status.value !== item.status;
+      if (!note && !statusChanged) { toast("請輸入處理紀錄或變更狀態"); text.focus(); return; }
+      if (!who) { toast("請填寫記錄人"); by.focus(); return; }
+      const now = new Date().toISOString();
+      item.logs = item.logs || [];
+      if (statusChanged) item.logs.push({ at: now, by: who, text: `狀態：${item.status} → ${status.value}` });
+      if (note) item.logs.push({ at: now, by: who, text: note });
+      item.status = status.value;
+      item.updatedAt = now;
+      NewsStore.rememberUser(who);
+      persist();
+      render();
+      openDetail(item.id);
+      toast("處理紀錄已儲存");
+    });
+
+    el.detail.replaceChildren(
+      summary,
+      section("新聞原文", linkNode),
+      section("評分依據", make("p", { text: item.reason || "尚未補充" })),
+      section("新聞摘要", make("p", { text: item.summary || "尚未補充" })),
+      section("處理紀錄", logList, append),
+    );
+    if (!el.detailDialog.open) el.detailDialog.showModal();
+  }
+
+  function closeDetail() {
+    el.detailDialog.close();
+    state.activeId = "";
+  }
+
+  $("#close-news").addEventListener("click", closeDetail);
+  el.detailDialog.addEventListener("click", (event) => { if (event.target === el.detailDialog) closeDetail(); });
+  $("#edit-news").addEventListener("click", () => {
+    const item = state.items.find((entry) => entry.id === state.activeId);
+    if (!item) return;
+    closeDetail();
+    openForm(item);
+  });
+  $("#delete-news").addEventListener("click", () => {
+    const item = state.items.find((entry) => entry.id === state.activeId);
+    if (!item || !window.confirm(`確定要刪除「${item.title}」的立案紀錄嗎？此動作無法復原。`)) return;
+    state.items = state.items.filter((entry) => entry.id !== item.id);
+    persist();
+    closeDetail();
+    render();
+    toast("立案紀錄已刪除");
+  });
+
+  // ── 從 LINE「立案處理」連結帶入新聞 ──────────────────
+  function readPrefill() {
+    const params = new URLSearchParams(location.search);
+    const prefill = {
+      title: params.get("title") || "",
+      link: params.get("link") || "",
+      date: params.get("date") || "",
+      source: params.get("source") || "",
+      score: params.get("score") || "7",
+      reason: params.get("reason") || "",
+      summary: params.get("summary") || "",
+    };
+    return prefill.title || prefill.link ? prefill : null;
+  }
+
+  // 點擊即立案：不經過表單，直接建立一筆「待處理」紀錄
+  function autoFile(prefill, filer) {
+    const item = createItem({
+      title: prefill.title || prefill.link,
+      date: prefill.date,
+      source: prefill.source,
+      link: safeUrl(prefill.link),
+      score: prefill.score,
+      reason: prefill.reason,
+      summary: prefill.summary,
+      filer,
+      owner: "",
+      status: "待處理",
+    }, "立案（由 LINE「立案處理」按鈕自動建立）");
+    persist();
+    render();
+    openDetail(item.id);
+    toast("已自動立案");
+  }
+
+  // 第一次使用的裝置：只問一次姓名，之後自動帶入
+  function askNameThenFile(prefill) {
+    const dialog = $("#news-name-dialog");
+    const form = $("#news-name-form");
+    const input = $("#news-name-input");
+    const error = $("#news-name-error");
+    $("#news-name-news-title").textContent = prefill.title || prefill.link;
+    input.value = "";
+    error.textContent = "";
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const name = input.value.trim();
+      if (!name) { error.textContent = "請填寫您的姓名"; input.focus(); return; }
+      dialog.close();
+      autoFile(prefill, name);
+    };
+    $("#news-name-cancel").onclick = () => { dialog.close(); toast("已取消，這則新聞尚未立案"); };
+    dialog.showModal();
+    input.focus();
+  }
+
+  function initialize() {
+    render();
+    const prefill = readPrefill();
+    if (prefill) {
+      showBlock("news", false);
+      try { history.replaceState(null, "", `${location.pathname}#news`); } catch { /* 本機檔案預覽可能不允許 */ }
+      const key = prefill.link || prefill.title;
+      const existing = state.items.find((entry) => (entry.link || entry.title) === key);
+      if (existing) {
+        openDetail(existing.id);
+        toast("這則新聞已經立案，已開啟原紀錄");
+      } else if (NewsStore.lastUser()) {
+        autoFile(prefill, NewsStore.lastUser());
+      } else {
+        askNameThenFile(prefill);
+      }
+      return;
+    }
+    if (location.hash === "#news") showBlock("news", false);
+  }
+
+  initialize();
+})();
+</script>
+</body>
+</html>
