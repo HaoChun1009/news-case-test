@@ -4436,8 +4436,20 @@ dialog::backdrop {
       const key = prefill.link || prefill.title;
       const existing = state.items.find((entry) => (entry.link || entry.title) === key);
       if (existing) {
+        // 已立案：只補入原紀錄空白的欄位，已有內容的不覆蓋
+        const labels = { date: "新聞日期", source: "新聞來源", reason: "評分依據", summary: "新聞摘要" };
+        const filled = Object.keys(labels).filter((key) => !existing[key] && prefill[key]);
+        if (filled.length) {
+          const now = new Date().toISOString();
+          filled.forEach((key) => { existing[key] = prefill[key]; });
+          existing.updatedAt = now;
+          existing.logs = existing.logs || [];
+          existing.logs.push({ at: now, by: NewsStore.lastUser() || "系統", text: `由 LINE 連結補入：${filled.map((key) => labels[key]).join("、")}` });
+          persist();
+          render();
+        }
         openDetail(existing.id);
-        toast("這則新聞已經立案，已開啟原紀錄");
+        toast(filled.length ? "這則新聞已經立案，已補入缺少的欄位" : "這則新聞已經立案，已開啟原紀錄");
       } else if (NewsStore.lastUser()) {
         autoFile(prefill, NewsStore.lastUser());
       } else {
