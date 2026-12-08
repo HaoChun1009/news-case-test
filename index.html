@@ -3920,7 +3920,7 @@ dialog::backdrop {
 <script>
 "use strict";
 /* ===== 重大新聞區塊（新增；與事件案例的程式互不相干） =====
- * LINE 卡片的「立案處理」按鈕可開啟：index.html?title=…&link=…&date=…&source=…&score=…&reason=…
+ * LINE 卡片的「立案處理」按鈕可開啟：index.html?d=<壓縮的新聞資料>（舊格式 ?title=…&link=… 也可）
  * 頁面會自動切到「重大新聞」並直接建立一筆「待處理」紀錄（點擊即立案，不經過表單）；
  * 立案人取這台裝置上次填的姓名，第一次使用才詢問；同一連結已立案時改為開啟原紀錄。
  * 目前資料存在瀏覽器 localStorage；正式版只要把 NewsStore 換成呼叫後端即可。
@@ -4349,8 +4349,31 @@ dialog::backdrop {
   });
 
   // ── 從 LINE「立案處理」連結帶入新聞 ──────────────────
+  // 新格式：?d=<base64url(UTF-8 JSON)>，鍵為 t 標題、l 連結、d 日期、s 來源、c 評分、r 評分依據、m 摘要
+  function decodePacked(value) {
+    let b64 = value.replace(/-/g, "+").replace(/_/g, "/");
+    b64 += "=".repeat((4 - (b64.length % 4)) % 4);
+    const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+    const data = JSON.parse(new TextDecoder().decode(bytes));
+    return {
+      title: String(data.t || ""), link: String(data.l || ""), date: String(data.d || ""),
+      source: String(data.s || ""), score: String(data.c || "7"),
+      reason: String(data.r || ""), summary: String(data.m || ""),
+    };
+  }
+
   function readPrefill() {
     const params = new URLSearchParams(location.search);
+    if (params.get("d")) {
+      try {
+        const packed = decodePacked(params.get("d"));
+        return packed.title || packed.link ? packed : null;
+      } catch {
+        toast("立案連結無法解讀，請改用「新增重大新聞」手動建立");
+        return null;
+      }
+    }
+    // 舊格式：?title=…&link=…（仍可使用）
     const prefill = {
       title: params.get("title") || "",
       link: params.get("link") || "",
