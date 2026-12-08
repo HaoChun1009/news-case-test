@@ -2960,7 +2960,7 @@ dialog::backdrop {
 .news-append { display: grid; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
 .news-append-row { display: grid; gap: 10px; }
 .news-append .primary-button { justify-self: end; }
-.news-name-target { margin: 0 0 14px; padding: 12px 14px; background: #ffebee; color: #8e1f1f; border-radius: var(--radius-sm); font-size: 14px; line-height: 1.6; }
+.news-card.is-new { box-shadow: 0 0 0 3px var(--focus), 0 12px 34px rgb(45 83 72 / 16%); }
 .news-form-header { background: linear-gradient(135deg, #8e1f1f, #c62828) !important; }
 .news-form-header .icon-button { border-color: #f1a5a5 !important; }
 @media (min-width: 620px) {
@@ -3057,7 +3057,7 @@ dialog::backdrop {
       <div id="news-empty" class="empty-state news-empty" role="status">
         <div class="empty-icon" aria-hidden="true">＋</div>
         <h3>尚無立案的重大新聞</h3>
-        <p>在 LINE 推播的 7 分重大快訊卡片按「📝 立案處理」，就會自動建立立案紀錄；也可以在這裡手動新增。</p>
+        <p>在 LINE 推播的 7 分重大快訊卡片按「📝 立案處理」，會直接開啟已帶入新聞資料的新增表單；也可以在這裡手動新增。</p>
         <button id="news-empty-add" class="primary-button" type="button">新增重大新聞</button>
       </div>
     </section>
@@ -3306,24 +3306,6 @@ dialog::backdrop {
         <button id="edit-news" class="primary-button" type="button">編輯立案資料</button>
       </div>
     </article>
-  </dialog>
-
-  <dialog id="news-name-dialog" class="sheet-dialog" aria-labelledby="news-name-heading">
-    <form id="news-name-form" class="dialog-surface" novalidate>
-      <div class="dialog-header">
-        <h2 id="news-name-heading">重大新聞立案</h2>
-      </div>
-      <p class="news-name-target">即將立案：<strong id="news-name-news-title"></strong></p>
-      <div class="field-group">
-        <label for="news-name-input">您的姓名（只需填一次，之後這台裝置會自動帶入）</label>
-        <input id="news-name-input" type="text" maxlength="50" autocomplete="name" placeholder="例如：王小明">
-        <span id="news-name-error" class="field-error"></span>
-      </div>
-      <div class="dialog-actions">
-        <button id="news-name-cancel" class="secondary-button" type="button">取消</button>
-        <button class="primary-button" type="submit">確認立案</button>
-      </div>
-    </form>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
@@ -3921,8 +3903,8 @@ dialog::backdrop {
 "use strict";
 /* ===== 重大新聞區塊（新增；與事件案例的程式互不相干） =====
  * LINE 卡片的「立案處理」按鈕可開啟：index.html?d=<壓縮的新聞資料>（舊格式 ?title=…&link=… 也可）
- * 頁面會自動切到「重大新聞」並直接建立一筆「待處理」紀錄（點擊即立案，不經過表單）；
- * 立案人取這台裝置上次填的姓名，第一次使用才詢問；同一連結已立案時改為開啟原紀錄。
+ * 頁面會切到「重大新聞」並直接開啟「新增重大新聞」表單，新聞資料已帶入；確認後按「儲存立案」。
+ * 立案人自動帶入這台裝置上次填的姓名；同一連結已立案時改為開啟原紀錄（並補入空白欄位）。
  * 目前資料存在瀏覽器 localStorage；正式版只要把 NewsStore 換成呼叫後端即可。
  */
 (function startMajorNewsBlock() {
@@ -4148,12 +4130,18 @@ dialog::backdrop {
     if (!source.status) setField("status", "待處理");
     if (!item) setField("filer", NewsStore.lastUser());
     setField("note", "");
-    el.formTitle.textContent = item ? "編輯立案資料" : (prefill ? "重大新聞立案" : "新增重大新聞");
+    el.formTitle.textContent = item ? "編輯立案資料" : "新增重大新聞";
     el.noteLabel.textContent = item ? "補充處理紀錄（選填）" : "立案說明";
     state.dirty = false;
+    state.fromLine = Boolean(prefill && !item);
     el.formDialog.showModal();
-    const focusTarget = item || prefill ? (el.form.elements.namedItem("filer").value ? "note" : "filer") : "title";
-    el.form.elements.namedItem(focusTarget).focus();
+    if (prefill && !item) {
+      // 從 LINE 帶入：停在表單最上方，先讓使用者看到新聞資訊
+      el.formDialog.scrollTop = 0;
+      el.form.scrollTop = 0;
+      return;
+    }
+    el.form.elements.namedItem(item ? "note" : "title").focus();
   }
 
   function closeForm(force = false) {
@@ -4210,13 +4198,24 @@ dialog::backdrop {
       if (note) logs.push({ at: now, by: fields.filer, text: note });
       Object.assign(item, fields, { logs, updatedAt: now });
     } else {
-      item = createItem(fields, note ? `立案：${note}` : "立案");
+      const label = state.fromLine ? "立案（由 LINE 推播帶入）" : "立案";
+      item = createItem(fields, note ? `${label}：${note}` : label);
     }
     persist();
     closeForm(true);
     render();
     toast(id ? "立案資料已更新" : "已完成立案");
-    openDetail(item.id);
+    if (id) {
+      openDetail(item.id);
+      return;
+    }
+    state.fromLine = false;
+    const card = el.list.querySelector(`[data-news-id="${item.id}"]`)?.closest(".news-card");
+    if (card) {
+      card.classList.add("is-new");
+      card.scrollIntoView({ block: "center", behavior: "smooth" });
+      window.setTimeout(() => card.classList.remove("is-new"), 2600);
+    }
   }
 
   el.form.addEventListener("input", () => { state.dirty = true; });
@@ -4386,47 +4385,6 @@ dialog::backdrop {
     return prefill.title || prefill.link ? prefill : null;
   }
 
-  // 點擊即立案：不經過表單，直接建立一筆「待處理」紀錄
-  function autoFile(prefill, filer) {
-    const item = createItem({
-      title: prefill.title || prefill.link,
-      date: prefill.date,
-      source: prefill.source,
-      link: safeUrl(prefill.link),
-      score: prefill.score,
-      reason: prefill.reason,
-      summary: prefill.summary,
-      filer,
-      owner: "",
-      status: "待處理",
-    }, "立案（由 LINE「立案處理」按鈕自動建立）");
-    persist();
-    render();
-    openDetail(item.id);
-    toast("已自動立案");
-  }
-
-  // 第一次使用的裝置：只問一次姓名，之後自動帶入
-  function askNameThenFile(prefill) {
-    const dialog = $("#news-name-dialog");
-    const form = $("#news-name-form");
-    const input = $("#news-name-input");
-    const error = $("#news-name-error");
-    $("#news-name-news-title").textContent = prefill.title || prefill.link;
-    input.value = "";
-    error.textContent = "";
-    form.onsubmit = (event) => {
-      event.preventDefault();
-      const name = input.value.trim();
-      if (!name) { error.textContent = "請填寫您的姓名"; input.focus(); return; }
-      dialog.close();
-      autoFile(prefill, name);
-    };
-    $("#news-name-cancel").onclick = () => { dialog.close(); toast("已取消，這則新聞尚未立案"); };
-    dialog.showModal();
-    input.focus();
-  }
-
   function initialize() {
     render();
     const prefill = readPrefill();
@@ -4450,10 +4408,8 @@ dialog::backdrop {
         }
         openDetail(existing.id);
         toast(filled.length ? "這則新聞已經立案，已補入缺少的欄位" : "這則新聞已經立案，已開啟原紀錄");
-      } else if (NewsStore.lastUser()) {
-        autoFile(prefill, NewsStore.lastUser());
       } else {
-        askNameThenFile(prefill);
+        openForm(null, prefill);
       }
       return;
     }
