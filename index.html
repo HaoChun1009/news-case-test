@@ -3899,13 +3899,15 @@ dialog::backdrop {
   initialize();
 })();
 </script>
+<script src="news-config.js"></script>
 <script>
 "use strict";
 /* ===== 重大新聞區塊（新增；與事件案例的程式互不相干） =====
  * LINE 卡片的「立案處理」按鈕可開啟：index.html?d=<壓縮的新聞資料>（舊格式 ?title=…&link=… 也可）
  * 頁面會切到「重大新聞」並直接開啟「新增重大新聞」表單，新聞資料已帶入；確認後按「儲存立案」。
  * 立案人自動帶入這台裝置上次填的姓名；同一連結已立案時改為開啟原紀錄（並補入空白欄位）。
- * 目前資料存在瀏覽器 localStorage；正式版只要把 NewsStore 換成呼叫後端即可。
+ * 資料存放：有設定 globalThis.NEWS_API_URL（news-config.js）時存到後端（Apps Script＋試算表），
+ * 所有人共用同一份；未設定時存在這台裝置的瀏覽器 localStorage。
  */
 (function startMajorNewsBlock() {
   const STORAGE_KEY = "tcc-major-news-demo-v1";
@@ -3914,25 +3916,67 @@ dialog::backdrop {
   const STATUS_CLASS = { "待處理": "pending", "處理中": "active", "已結案": "closed" };
   const $ = (selector) => document.querySelector(selector);
 
+  const API_URL = String(globalThis.NEWS_API_URL || "").trim();
+
+  async function callApi(request) {
+    const response = await fetch(request.url, request.options);
+    if (!response.ok) throw new Error(`伺服器回應 ${response.status}`);
+    const data = await response.json();
+    if (!data.ok) throw new Error(data.error || "伺服器處理失敗");
+    return data;
+  }
+
   const NewsStore = {
-    memoryOnly: false,
-    load() {
+    remote: Boolean(API_URL),
+    readLocal() {
       try {
         const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
         return Array.isArray(data) ? data : [];
       } catch {
-        this.memoryOnly = true;
         return [];
       }
     },
-    save(items) {
+    writeLocal(items) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-        return true;
       } catch {
-        this.memoryOnly = true;
-        return false;
+        throw new Error("此瀏覽器無法保存資料");
       }
+    },
+    async list() {
+      if (!this.remote) return this.readLocal();
+      const data = await callApi({ url: `${API_URL}?action=list&t=${Date.now()}`, options: {} });
+      return Array.isArray(data.items) ? data.items : [];
+    },
+    async save(item, newLogs) {
+      if (!this.remote) {
+        this.writeLocal([...state.items.filter((entry) => entry.id !== item.id), item]);
+        return item;
+      }
+      const { logs, ...fields } = item;
+      const data = await callApi({
+        url: API_URL,
+        options: {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "save", item: fields, newLogs }),
+        },
+      });
+      return data.item || item;
+    },
+    async remove(id) {
+      if (!this.remote) {
+        this.writeLocal(state.items.filter((entry) => entry.id !== id));
+        return;
+      }
+      await callApi({
+        url: API_URL,
+        options: {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "delete", id }),
+        },
+      });
     },
     lastUser() {
       try { return localStorage.getItem(USER_KEY) || ""; } catch { return ""; }
@@ -3966,7 +4010,7 @@ dialog::backdrop {
     toast: $("#toast"),
   };
 
-  const state = { items: NewsStore.load(), query: "", status: "", activeId: "", dirty: false };
+  const state = { items: [], query: "", status: "", activeId: "", dirty: false, loading: true, loadError: "", busy: false };
 
   function make(tagName, options = {}) {
     const node = document.createElement(tagName);
@@ -3985,6 +4029,8 @@ dialog::backdrop {
 
   function formatTime(iso) {
     if (!iso) return "";
+    const local = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(iso);
+    if (local) return `${local[1]}/${local[2]}/${local[3]} ${local[4]}:${local[5]}`;
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return iso;
     return date.toLocaleString("zh-TW", {
@@ -3997,8 +4043,47 @@ dialog::backdrop {
     return /^https?:\/\//i.test(value || "") ? value : "";
   }
 
-  function persist() {
-    if (!NewsStore.save(state.items)) toast("此瀏覽器無法保存紀錄，重新整理後會消失");
+  function newId() {
+    return `NEWS-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function replaceItem(item) {
+    const index = state.items.findIndex((entry) => entry.id === item.id);
+    if (index >= 0) state.items[index] = item;
+    else state.items.unshift(item);
+  }
+
+  function setBusy(busy) {
+    state.busy = busy;
+    document.querySelectorAll("#news-form [type=submit], .news-append [type=submit], #delete-news, #edit-news")
+      .forEach((button) => { button.disabled = busy; });
+  }
+
+  async function reload() {
+    try {
+      state.items = await NewsStore.list();
+      state.loadError = "";
+    } catch (error) {
+      state.loadError = error.message;
+    }
+    state.loading = false;
+    render();
+  }
+
+  // 儲存一筆（含新增的處理紀錄）；成功回傳 true，失敗會提示並重新載入
+  async function commit(item, newLogs) {
+    setBusy(true);
+    try {
+      replaceItem(await NewsStore.save(item, newLogs));
+      render();
+      return true;
+    } catch (error) {
+      toast(`儲存失敗：${error.message}`);
+      if (NewsStore.remote) await reload();
+      return false;
+    } finally {
+      setBusy(false);
+    }
   }
 
   // ── 分頁切換 ─────────────────────────────────────────
@@ -4094,10 +4179,14 @@ dialog::backdrop {
     el.tabBadge.textContent = String(open);
     el.tabBadge.hidden = open === 0;
     el.tabBadge.setAttribute("aria-label", `${open} 則未結案`);
-    el.empty.hidden = state.items.length !== 0;
-    el.resultStatus.textContent = state.items.length === 0
-      ? "目前沒有重大新聞"
-      : visible.length ? `共 ${visible.length} 則` : "沒有符合條件的重大新聞";
+    el.empty.hidden = state.loading || Boolean(state.loadError) || state.items.length !== 0;
+    el.resultStatus.textContent = state.loading
+      ? "正在載入立案紀錄…"
+      : state.loadError
+        ? `無法讀取立案紀錄（${state.loadError}）。公司網路可能會擋 Google 服務，請改用手機網路再試。`
+        : state.items.length === 0
+          ? "目前沒有重大新聞"
+          : visible.length ? `共 ${visible.length} 則` : "沒有符合條件的重大新聞";
     renderFilters();
   }
 
@@ -4167,22 +4256,9 @@ dialog::backdrop {
     return Object.keys(errors);
   }
 
-  function createItem(fields, logText) {
-    const now = new Date().toISOString();
-    const item = {
-      ...fields,
-      id: `NEWS-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
-      createdAt: now,
-      updatedAt: now,
-      logs: [{ at: now, by: fields.filer, text: logText }],
-    };
-    NewsStore.rememberUser(fields.filer);
-    state.items.unshift(item);
-    return item;
-  }
-
-  function saveForm(event) {
+  async function saveForm(event) {
     event.preventDefault();
+    if (state.busy) return;
     const data = readForm();
     const errors = validate(data);
     if (errors.length) {
@@ -4191,19 +4267,21 @@ dialog::backdrop {
     }
     const now = new Date().toISOString();
     const { note, id, ...fields } = data;
-    let item = id && state.items.find((entry) => entry.id === id);
-    if (item) {
-      const logs = item.logs || [];
-      if (item.status !== fields.status) logs.push({ at: now, by: fields.filer, text: `狀態：${item.status} → ${fields.status}` });
-      if (note) logs.push({ at: now, by: fields.filer, text: note });
-      Object.assign(item, fields, { logs, updatedAt: now });
+    const existing = id && state.items.find((entry) => entry.id === id);
+    let item;
+    const newLogs = [];
+    if (existing) {
+      if (existing.status !== fields.status) newLogs.push({ at: now, by: fields.filer, text: `狀態：${existing.status} → ${fields.status}` });
+      if (note) newLogs.push({ at: now, by: fields.filer, text: note });
+      item = { ...existing, ...fields, logs: [...(existing.logs || []), ...newLogs], updatedAt: now };
     } else {
       const label = state.fromLine ? "立案（由 LINE 推播帶入）" : "立案";
-      item = createItem(fields, note ? `${label}：${note}` : label);
+      newLogs.push({ at: now, by: fields.filer, text: note ? `${label}：${note}` : label });
+      item = { ...fields, id: newId(), createdAt: now, updatedAt: now, logs: newLogs };
+      NewsStore.rememberUser(fields.filer);
     }
-    persist();
+    if (!(await commit(item, newLogs))) return;   // 失敗時表單保持開啟，已填內容不會遺失
     closeForm(true);
-    render();
     toast(id ? "立案資料已更新" : "已完成立案");
     if (id) {
       openDetail(item.id);
@@ -4294,22 +4372,21 @@ dialog::backdrop {
       rowBox,
       make("button", { className: "primary-button", text: "儲存紀錄", attributes: { type: "submit" } }),
     );
-    append.addEventListener("submit", (event) => {
+    append.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (state.busy) return;
       const note = text.value.trim();
       const who = by.value.trim();
       const statusChanged = status.value !== item.status;
       if (!note && !statusChanged) { toast("請輸入處理紀錄或變更狀態"); text.focus(); return; }
       if (!who) { toast("請填寫記錄人"); by.focus(); return; }
       const now = new Date().toISOString();
-      item.logs = item.logs || [];
-      if (statusChanged) item.logs.push({ at: now, by: who, text: `狀態：${item.status} → ${status.value}` });
-      if (note) item.logs.push({ at: now, by: who, text: note });
-      item.status = status.value;
-      item.updatedAt = now;
+      const newLogs = [];
+      if (statusChanged) newLogs.push({ at: now, by: who, text: `狀態：${item.status} → ${status.value}` });
+      if (note) newLogs.push({ at: now, by: who, text: note });
       NewsStore.rememberUser(who);
-      persist();
-      render();
+      const updated = { ...item, status: status.value, updatedAt: now, logs: [...(item.logs || []), ...newLogs] };
+      if (!(await commit(updated, newLogs))) return;
       openDetail(item.id);
       toast("處理紀錄已儲存");
     });
@@ -4337,11 +4414,19 @@ dialog::backdrop {
     closeDetail();
     openForm(item);
   });
-  $("#delete-news").addEventListener("click", () => {
+  $("#delete-news").addEventListener("click", async () => {
     const item = state.items.find((entry) => entry.id === state.activeId);
-    if (!item || !window.confirm(`確定要刪除「${item.title}」的立案紀錄嗎？此動作無法復原。`)) return;
+    if (state.busy || !item || !window.confirm(`確定要刪除「${item.title}」的立案紀錄嗎？此動作無法復原。`)) return;
+    setBusy(true);
+    try {
+      await NewsStore.remove(item.id);
+    } catch (error) {
+      toast(`刪除失敗：${error.message}`);
+      return;
+    } finally {
+      setBusy(false);
+    }
     state.items = state.items.filter((entry) => entry.id !== item.id);
-    persist();
     closeDetail();
     render();
     toast("立案紀錄已刪除");
@@ -4385,9 +4470,15 @@ dialog::backdrop {
     return prefill.title || prefill.link ? prefill : null;
   }
 
-  function initialize() {
+  async function initialize() {
+    const note = document.querySelector(".news-note");
+    if (note && NewsStore.remote) {
+      note.textContent = "立案紀錄集中存放在雲端試算表，所有人看到同一份資料。公司網路可能無法連線，請改用手機網路。";
+    }
     render();
     const prefill = readPrefill();
+    if (prefill) showBlock("news", false);
+    await reload();
     if (prefill) {
       showBlock("news", false);
       try { history.replaceState(null, "", `${location.pathname}#news`); } catch { /* 本機檔案預覽可能不允許 */ }
@@ -4399,12 +4490,10 @@ dialog::backdrop {
         const filled = Object.keys(labels).filter((key) => !existing[key] && prefill[key]);
         if (filled.length) {
           const now = new Date().toISOString();
-          filled.forEach((key) => { existing[key] = prefill[key]; });
-          existing.updatedAt = now;
-          existing.logs = existing.logs || [];
-          existing.logs.push({ at: now, by: NewsStore.lastUser() || "系統", text: `由 LINE 連結補入：${filled.map((key) => labels[key]).join("、")}` });
-          persist();
-          render();
+          const newLogs = [{ at: now, by: NewsStore.lastUser() || "系統", text: `由 LINE 連結補入：${filled.map((key) => labels[key]).join("、")}` }];
+          const updated = { ...existing, updatedAt: now, logs: [...(existing.logs || []), ...newLogs] };
+          filled.forEach((key) => { updated[key] = prefill[key]; });
+          await commit(updated, newLogs);
         }
         openDetail(existing.id);
         toast(filled.length ? "這則新聞已經立案，已補入缺少的欄位" : "這則新聞已經立案，已開啟原紀錄");
@@ -4415,6 +4504,12 @@ dialog::backdrop {
     }
     if (location.hash === "#news") showBlock("news", false);
   }
+
+  // 回到這個分頁時重新載入，看到其他人新增的紀錄（有視窗開著時不打斷）
+  document.addEventListener("visibilitychange", () => {
+    const dialogOpen = el.formDialog.open || el.detailDialog.open;
+    if (!document.hidden && NewsStore.remote && !state.busy && !dialogOpen) reload();
+  });
 
   initialize();
 })();
